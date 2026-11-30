@@ -134,9 +134,19 @@ class IntersectionEngine:
                 signal, dur, reason = "HIJAU", params.max_green, "Koridor hijau darurat aktif"
             elif critical:
                 is_crit = i in critical
-                signal = "HIJAU" if is_crit else "MERAH"
+                # Interlocking Safety: meskipun banyak jalur kritis,
+                # hanya rank #1 (skor tertinggi) yang mendapat HIJAU.
+                # Refractory period (3 siklus) akan otomatis merotasi
+                # giliran ke neuron lain di siklus berikutnya.
+                signal = "HIJAU" if (is_crit and rank[i] == 1) else "MERAH"
                 dur = params.max_green
-                reason = f"Kepadatan kritis ({counts[i]}/{settings.MAX_VEHICLES})" if is_crit else "Menunggu: ada jalur kritis"
+                reason = (
+                    f"Kepadatan kritis terpadat ({counts[i]}/{settings.MAX_VEHICLES}), skor {scores[i]:.3f}"
+                    if signal == "HIJAU"
+                    else f"Kritis ({counts[i]}/{settings.MAX_VEHICLES}), menunggu giliran (rank #{rank[i]})"
+                    if is_crit
+                    else "Menunggu: ada jalur kritis"
+                )
             elif rank[i] == 1:
                 signal = "HIJAU"
                 dur = int(params.min_green + scores[i] * (params.max_green - params.min_green))
