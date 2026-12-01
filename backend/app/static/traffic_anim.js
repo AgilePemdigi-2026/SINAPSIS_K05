@@ -18,6 +18,9 @@
   var HEADWAY_FAST = 0.35;  // saat antrean lebih panjang dari data
   var SPAWN_GAP = 0.3;      // jeda kedatangan kendaraan baru (dtk)
   var FADE_S = 0.4;
+  var PAIR_GAP = 0.12;      // jeda antar dua mobil yang berangkat berdampingan (dtk)
+  var ACCEL_Q = 150;        // percepatan mobil yang maju di antrean (px/dtk^2)
+  var COL_OFF = 6;          // jarak samping kolom kiri/kanan dari tengah lajur (px)
 
   // Geometri 760 x 560. heading = arah gerak kendaraan masuk; stop = titik garis henti pada lajur masuk;
   // entry = batas lajur masuk dengan kotak persimpangan; out = lajur keluar {start, dir, end}; L = panjang lengan dari garis henti.
@@ -229,16 +232,19 @@
   Sim.prototype.newCar = function (lane, d, lat) {
     var motor = this.rand() < 0.3;
     var car = { id: this.nextId++, lane: lane.name, kind: motor ? 'motor' : 'car', state: 'queue', d: d, lat: lat,
-                w: motor ? 5 : 10, len: motor ? 11 : 16, alpha: 1, x: 0, y: 0, angle: angleOf(this.geo[lane.name].heading), s: 0, t: 0, path: null, turn: 0 };
+                w: motor ? 5 : 10, len: motor ? 11 : 16, alpha: 1, col: 0, v: 0, x: 0, y: 0, angle: angleOf(this.geo[lane.name].heading), s: 0, t: 0, path: null, turn: 0 };
     var palette = motor ? MOTOR_COLORS : CAR_COLORS;
     car.color = palette[Math.floor(this.rand() * palette.length)];
     this.cars.push(car);
     return car;
   };
 
-  Sim.prototype.slot = function (lane, i) {
+  /* Kolom (kiri/kanan) melekat pada mobil sejak datang, tidak ikut nomor urut. Jadi saat antrean maju,
+     mobil tidak pindah-pindah kolom; yang berubah hanya barisnya. */
+  Sim.prototype.slot = function (lane, i, car) {
     var l = this.layout(lane);
-    return { d: HEAD + Math.floor(i / l.cols) * l.spacing, lat: l.cols === 2 ? (i % 2 ? 6 : -6) : 0, spacing: l.spacing };
+    var col = car ? car.col : i % 2;
+    return { d: HEAD + Math.floor(i / l.cols) * l.spacing, lat: l.cols === 2 ? (col ? COL_OFF : -COL_OFF) : 0, spacing: l.spacing };
   };
 
   Sim.prototype.place = function (car) {
@@ -274,8 +280,8 @@
       var lane = self.lanes[a];
       lane.q = lane.q.filter(function (c) { return self.cars.indexOf(c) >= 0; });
       while (lane.q.length > lane.target) { var gone = lane.q.pop(); self.cars.splice(self.cars.indexOf(gone), 1); }
-      while (lane.q.length < lane.target) lane.q.push(self.newCar(lane, HEAD, 0));
-      lane.q.forEach(function (c, i) { var s = self.slot(lane, i); c.d = s.d; c.lat = s.lat; self.fit(c, s.spacing); self.place(c); });
+      while (lane.q.length < lane.target) { var nc = self.newCar(lane, HEAD, 0); nc.col = lane.q.length % 2; lane.q.push(nc); }
+      lane.q.forEach(function (c, i) { c.col = i % 2; c.v = 0; var s = self.slot(lane, i, c); c.d = s.d; c.lat = s.lat; self.fit(c, s.spacing); self.place(c); });
     });
   };
 
@@ -298,8 +304,11 @@
 
       if (need > 0 && lane.spawnT >= SPAWN_GAP) {          // kendaraan baru datang dari tepi
         lane.spawnT = 0;
-        var tail = self.slot(lane, lane.q.length);
-        lane.q.push(self.newCar(lane, self.geo[a].L + 14, tail.lat));
+        var last = lane.q[lane.q.length - 1], col = last ? 1 - last.col : 0;
+        var tail = self.slot(lane, lane.q.length, { col: col });
+        var nc = self.newCar(lane, self.geo[a].L + 14, tail.lat);
+        nc.col = col;
+        lane.q.push(nc);
         need--;
       }
       if (need < 0 && !lane.green) {                       // data turun saat merah: kendaraan terakhir keluar lewat tepi
@@ -307,22 +316,40 @@
         if (lane.excessT >= (-need > 4 ? 0.1 : 0.4)) { lane.excessT = 0; var out = lane.q.pop(); out.state = 'fade'; }  // selisih besar: lebih cepat
       } else if (need >= 0) lane.excessT = 0;
 
-      if (lane.green && lane.q.length) {                   // lepas kendaraan terdepan
-        var head = lane.q[0], hw = lane.q.length > lane.target ? HEADWAY_FAST : HEADWAY;
+      function release(head) {
         var exit = self.pickExit(a);
-        if (exit && head.d <= HEAD + 2 && lane.timer >= hw) {
-          lane.timer = 0; lane.q.shift();
-          head.state = 'cross'; head.t = 0; head.s = 0; head.path = buildPath(a, exit, head.d, self.geo);
-          if (!isStraight(self.geo, a, exit)) {
-            var hd = self.geo[a].heading, od = self.geo[exit].out.dir;
-            head.turn = (hd[0] * od[1] - hd[1] * od[0]) < 0 ? -1 : 1;
-          }
+        if (!exit) return false;
+        lane.q.shift();
+        head.state = 'cross'; head.t = 0; head.s = 0; head.v = 0; head.path = buildPath(a, exit, head.d, self.geo);
+        if (!isStraight(self.geo, a, exit)) {
+          var hd = self.geo[a].heading, od = self.geo[exit].out.dir;
+          head.turn = (hd[0] * od[1] - hd[1] * od[0]) < 0 ? -1 : 1;
         }
+        return true;
+      }
+      if (!lane.green) lane.pair = -1;
+      if (lane.green && lane.q.length) {                   // lampu hijau: satu baris berangkat bersama (berdampingan)
+        var head = lane.q[0], hw = lane.q.length > lane.target ? HEADWAY_FAST : HEADWAY;
+        if (lane.pair >= 0) {                               // pasangan di sampingnya menyusul sesaat kemudian
+          lane.pair -= dt;
+          if (lane.pair < 0) {
+            var mate = lane.q[0];
+            if (mate && mate.col !== lane.pairCol && mate.d <= HEAD + 2 && self.layout(lane).cols === 2) release(mate);
+          }
+        } else if (head.d <= HEAD + 2 && lane.timer >= hw) {
+          lane.timer = 0;
+          var col = head.col;
+          if (release(head) && self.layout(lane).cols === 2 && lane.q.length) { lane.pair = PAIR_GAP; lane.pairCol = col; }
+        }
+        if (lane.pair < 0 && lane.pair > -1) lane.pair = -1;
       }
 
       lane.q.forEach(function (c, i) {                     // merapat ke slot antrean
-        var s = self.slot(lane, i);
-        c.d = approach(c.d, s.d, Math.min(SPEED_Q, 8 + Math.abs(s.d - c.d) * 5) * dt);
+        var s = self.slot(lane, i, c), gap = c.d - s.d;
+        if (gap > 0) {                                      // maju: mulai pelan, makin cepat (bukan loncat)
+          c.v = Math.min(c.v + ACCEL_Q * dt, Math.min(SPEED_Q, 8 + gap * 5));
+          c.d = Math.max(s.d, c.d - c.v * dt);
+        } else { c.v = 0; c.d = approach(c.d, s.d, Math.min(SPEED_Q, 8 + Math.abs(gap) * 5) * dt); }
         c.lat = approach(c.lat, s.lat, 40 * dt);
         c.len = approach(c.len, Math.min(c.kind === 'motor' ? 11 : 16, Math.max(6, s.spacing - 3)), 20 * dt);
         self.place(c);
@@ -333,7 +360,6 @@
       if (c.state === 'cross') {
         c.t += dt;
         c.s += Math.min(SPEED_X, 35 + 170 * c.t) * dt;
-        c.lat = approach(c.lat, 0, 60 * dt);
         var p = pathAt(c.path, c.s), pp = perp(p.dir);
         c.x = p.x + pp[0] * c.lat; c.y = p.y + pp[1] * c.lat; c.angle = turnToward(c.angle, angleOf(p.dir), 420 * dt);
         if (c.s >= c.path.len) c.state = 'gone';

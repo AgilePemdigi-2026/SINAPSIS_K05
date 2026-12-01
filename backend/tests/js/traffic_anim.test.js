@@ -187,4 +187,29 @@ assert.strictEqual(T.isStraight(T.GEO, 'Utara', 'Timur'), false);
   const G2 = T.curveGeo(['A'], { A: [[0, -30]] });
   assert(G2.geo.A.inPath.len > 100);
 })();
+// Antrean panjang saat hijau: mobil tidak pindah kolom, tidak bertumpuk, dan satu baris berangkat berdampingan
+(function () {
+  const sim = new T.Sim(ALL);
+  const data = (g) => ({ Utara: { n: 14, green: g }, Selatan: { n: 3, green: false }, Timur: { n: 0, green: false }, Barat: { n: 2, green: false } });
+  sim.update(data(false), true);
+  run(sim, 2);
+  sim.update(data(true));
+  const side = {}; let flips = 0, overlaps = 0, pairs = 0, crossed = {};
+  for (let i = 0; i < 60 * 15; i++) {
+    sim.step(1 / 60);
+    sim.lanes.Utara.q.forEach(c => {
+      const sgn = Math.sign(Math.round(c.lat));
+      if (side[c.id] !== undefined && side[c.id] !== 0 && sgn !== 0 && side[c.id] !== sgn) flips++;
+      if (sgn !== 0) side[c.id] = sgn;
+    });
+    const cs = sim.cars.filter(c => c.alpha > 0.9);
+    for (let a = 0; a < cs.length; a++) for (let b = a + 1; b < cs.length; b++) if (Math.abs(cs[a].x - cs[b].x) < 8 && Math.abs(cs[a].y - cs[b].y) < 8) overlaps++;
+    sim.cars.forEach(c => { if (c.state === 'cross' && c.lane === 'Utara' && crossed[c.id] === undefined) crossed[c.id] = i; });
+  }
+  const times = Object.values(crossed).sort((x, y) => x - y);
+  for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] <= 12) pairs++;
+  assert.strictEqual(flips, 0, 'mobil tidak boleh pindah kolom saat antrean maju');
+  assert.strictEqual(overlaps, 0, 'mobil tidak boleh bertumpuk');
+  assert(pairs >= 3, 'dua mobil satu baris berangkat berdampingan (selisih < 0,2 dtk)');
+})();
 console.log('traffic_anim: semua uji lulus');
