@@ -114,3 +114,96 @@ def normalize_paths(raw: dict | None, arms: list[str]) -> dict[str, list[list[fl
             clean.append([round(float(p[0]), 7), round(float(p[1]), 7)])
         out[a] = clean
     return out
+
+
+# ---- Aturan lengan: mode (dua arah / hanya masuk / hanya keluar) dan tujuan belok ---------------------------
+# Satu lengan = satu Jalur. Tidak ada tabel baru: aturan disimpan pada kolom `mode` dan `tujuan` di tabel jalur.
+MODE_DUA = "DUA_ARAH"
+MODE_MASUK = "HANYA_MASUK"      # kendaraan hanya datang dari lengan ini (tidak bisa jadi tujuan)
+MODE_KELUAR = "HANYA_KELUAR"    # kendaraan hanya keluar lewat lengan ini (tidak ada antrean masuk)
+MODES = (MODE_DUA, MODE_MASUK, MODE_KELUAR)
+
+
+def normalize_modes(raw: dict | None, arms: list[str]) -> dict[str, str]:
+    """Validasi mode tiap lengan dari klien: {lengan: mode}. Lengan yang tidak disebut = DUA_ARAH."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("Mode lengan tidak valid.")
+    out = {}
+    for a, m in raw.items():
+        if a not in arms:
+            raise ValueError(f"Mode diberikan untuk lengan yang tidak ada: {a}.")
+        if m not in MODES:
+            raise ValueError(f"Mode lengan {a} tidak dikenal. Pilihan: {', '.join(MODES)}.")
+        out[a] = m
+    return out
+
+
+def normalize_turns(raw: dict | None, arms: list[str]) -> dict[str, list[str]]:
+    """Validasi tujuan belok: {lengan asal: [lengan tujuan yang diizinkan]}.
+    Lengan yang tidak disebut memakai bawaan (boleh ke semua lengan lain). Putar balik (tujuan = asal) tidak didukung."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("Aturan belok tidak valid.")
+    out = {}
+    for a, dests in raw.items():
+        if a not in arms:
+            raise ValueError(f"Aturan belok diberikan untuk lengan yang tidak ada: {a}.")
+        if not isinstance(dests, list) or not all(isinstance(d, str) for d in dests):
+            raise ValueError(f"Tujuan dari lengan {a} harus berupa daftar nama lengan.")
+        for d in dests:
+            if d not in arms:
+                raise ValueError(f"Tujuan {d} dari lengan {a} tidak ada pada persimpangan ini.")
+            if d == a:
+                raise ValueError(f"Lengan {a} tidak boleh menuju dirinya sendiri (putar balik tidak didukung).")
+        out[a] = [x for x in arms if x in set(dests)]  # urut menurut lengan, tanpa duplikat
+    return out
+
+
+def effective_rules(arms: list[str], modes: dict[str, str | None] | None = None,
+                    turns: dict[str, list[str] | None] | None = None) -> dict[str, dict]:
+    """Aturan akhir tiap lengan: {lengan: {"mode": ..., "tujuan": [...]}}.
+    Bawaan: dua arah, boleh ke semua lengan lain (lurus, kiri, kanan), tanpa putar balik.
+    Lengan HANYA_KELUAR tidak punya tujuan; lengan HANYA_MASUK tidak pernah menjadi tujuan."""
+    modes, turns = modes or {}, turns or {}
+    mode_of = {a: (modes.get(a) if modes.get(a) in MODES else MODE_DUA) for a in arms}
+    out = {}
+    for a in arms:
+        if mode_of[a] == MODE_KELUAR:
+            dests: list[str] = []
+        else:
+            base = turns.get(a)
+            base = [x for x in arms if x != a] if base is None else [x for x in base if x in arms and x != a]
+            dests = [x for x in base if mode_of[x] != MODE_MASUK]
+        out[a] = {"mode": mode_of[a], "tujuan": dests}
+    return out
+
+
+def validate_rules(arms: list[str], rules: dict[str, dict]) -> None:
+    """Pastikan aturan masuk akal: tiap lengan yang menerima kendaraan harus punya minimal satu tujuan,
+    dan ada minimal satu lengan keluar. Lempar ValueError berisi pesan Indonesia."""
+    for a in arms:
+        r = rules[a]
+        if r["mode"] != MODE_KELUAR and not r["tujuan"]:
+            raise ValueError(
+                f"Lengan {a} tidak punya tujuan: kendaraan dari lengan ini tidak bisa ke mana pun. "
+                "Beri minimal satu tujuan, atau ubah modenya menjadi hanya keluar."
+            )
+    if not any(r["mode"] != MODE_KELUAR for r in rules.values()):
+        raise ValueError("Minimal satu lengan harus menerima kendaraan (bukan hanya keluar).")
+
+
+def rules_from_jalur(jalur) -> dict[str, dict]:
+    """Aturan akhir dari baris Jalur tersimpan (kolom mode & tujuan; kolom kosong atau rusak = bawaan)."""
+    import json
+    arms = [j.arah for j in jalur]
+    turns: dict[str, list[str] | None] = {}
+    for j in jalur:
+        try:
+            val = json.loads(j.tujuan) if j.tujuan else None
+        except ValueError:
+            val = None
+        turns[j.arah] = val if isinstance(val, list) else None
+    return effective_rules(arms, {j.arah: getattr(j, "mode", None) for j in jalur}, turns)

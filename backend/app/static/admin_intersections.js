@@ -809,7 +809,7 @@
       el(
         "p",
         "muted",
-        "Tekan Gambar ulang pada sebuah lengan, lalu klik di sepanjang jalan dari tengah persimpangan ke luar.",
+        "Tekan Gambar ulang pada sebuah lengan, lalu klik di sepanjang jalan dari tengah persimpangan ke luar. Atur juga mode lengan dan ke mana kendaraan boleh belok.",
       ),
     );
     var mapBox = el("div", "dlg-map"),
@@ -845,6 +845,16 @@
         return { lat: it.latitude, lon: it.longitude };
       },
     });
+    var savedModes = {}, savedTurns = {};
+    (it.jalur || []).forEach(function (j) {
+      if (j.mode && j.mode !== "DUA_ARAH") savedModes[j.arah] = j.mode;
+    });
+    var rulesNow = it.aturan_lengan || {};
+    (it.jalur || []).forEach(function (j) {
+      var r = rulesNow[j.arah];
+      if (r && r.mode !== "HANYA_KELUAR" && r.tujuan) savedTurns[j.arah] = r.tujuan;   // tujuan efektif; yang bawaan akan hilang lagi saat disimpan
+    });
+    ed.setRules(savedModes, savedTurns);
     window.setTimeout(function () {
       map.invalidateSize();
     }, 50);
@@ -865,11 +875,20 @@
       Object.keys(paths).forEach(function (a) {
         body[a] = [[it.latitude, it.longitude]].concat(paths[a]);
       });
-      request(API_LIST + "/" + it.id_persimpangan + "/garis-lengan", {
+      var rules = ed.rules();
+      // aturan dicek server lebih dulu: kalau tidak masuk akal (mis. lengan tanpa tujuan), garis tidak ikut tersimpan
+      request(API_LIST + "/" + it.id_persimpangan + "/aturan-lengan", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ garis_lengan: body }),
+        body: JSON.stringify(rules),
       })
+        .then(function () {
+          return request(API_LIST + "/" + it.id_persimpangan + "/garis-lengan", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ garis_lengan: body }),
+          });
+        })
         .then(function () {
           close();
           toast("Lengan " + it.nama_lokasi + " disimpan.");
@@ -1583,6 +1602,8 @@
         jumlah_lengan: selectedArms().length,
         lengan: selectedArms(),
         garis_lengan: withCenter(armEd.paths(), v.lat, v.lon),
+        mode_lengan: armEd.rules().mode_lengan,
+        aturan_belok: armEd.rules().aturan_belok,
         vision_feeds: selectedArms().reduce(function (feeds, lane) {
           if (state.registrationVision[lane])
             feeds[lane] = state.registrationVision[lane];
@@ -1774,6 +1795,7 @@
       armEd = window.SinapsisArmEditor.create({
         map: gis.map,
         container: $("armEditor"),
+        rulesContainer: $("armRules"),   // tabel aturan belok di bawah, selebar kartu
         center: function () {
           return state.draft ? { lat: state.draft.lat, lon: state.draft.lon } : null;
         },

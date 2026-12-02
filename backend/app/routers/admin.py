@@ -14,9 +14,9 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import ROLE_ADMIN, ROLE_PETUGAS, PASS_RULE, hash_password, require_roles
 from app.models import AktivitasNeuron, Deteksi, DetailRute, Jalur, KeputusanSinyal, NotifikasiAlert, KonfigurasiSistem, Pengguna, Persimpangan, SimulasiSkenario
-from app.schemas import IntersectionBearingUpdate, IntersectionCreate, IntersectionPathUpdate, IntersectionDeleteBatch, NetworkSimulationRequest, ParameterUpdate, SimulationRequest, UserCreate
+from app.schemas import IntersectionBearingUpdate, IntersectionCreate, IntersectionPathUpdate, IntersectionRulesUpdate, IntersectionDeleteBatch, NetworkSimulationRequest, ParameterUpdate, SimulationRequest, UserCreate
 from app.services import monitoring_service as svc
-from app.services.arms import MAX_ARMS, MIN_ARMS, NUMBERED_FROM, arm_type, effective_bearings, normalize_arms, normalize_bearings, normalize_paths, numbered_names
+from app.services.arms import MAX_ARMS, MIN_ARMS, NUMBERED_FROM, arm_type, effective_bearings, effective_rules, normalize_arms, normalize_bearings, normalize_modes, normalize_paths, normalize_turns, numbered_names, rules_from_jalur, validate_rules
 from app.services.neuromorphic import Params
 from app.services.sensor_source import SyntheticSensorSource
 from app.services.simulation_service import run_network_simulation, run_simulation
@@ -42,11 +42,14 @@ def load_path(j: Jalur):
 
 def _intersection_dict(p: Persimpangan) -> dict:
     bearings = effective_bearings([j.arah for j in p.jalur], {j.arah: j.bearing for j in p.jalur})
+    rules = rules_from_jalur(p.jalur)
     return {"id_persimpangan": p.id_persimpangan, "nama_lokasi": p.nama_lokasi, "deskripsi": p.deskripsi,
             "latitude": p.latitude, "longitude": p.longitude, "detektor_virtual": bool(p.detektor_virtual),
             "jumlah_lengan": len(p.jalur), "tipe": arm_type([j.arah for j in p.jalur]),
             "jalur": [{"id_jalur": j.id_jalur, "arah": j.arah, "vision_preview": j.vision_preview,
-                       "bearing": bearings[j.arah], "path": load_path(j)} for j in p.jalur]}
+                       "bearing": bearings[j.arah], "path": load_path(j),
+                       "mode": rules[j.arah]["mode"], "tujuan": rules[j.arah]["tujuan"]} for j in p.jalur],
+            "aturan_lengan": rules}
 
 
 def _analyze_registration_feeds(feeds: dict[str, str] | None, lanes: list[str]) -> dict[str, dict]:
@@ -152,6 +155,33 @@ def update_arm_paths(id_persimpangan: int, req: IntersectionPathUpdate, db: Sess
     return _intersection_dict(p)
 
 
+def _parse_rules(req_modes, req_turns, arms: list[str]):
+    """Validasi mode + aturan belok dari klien -> (modes, turns, aturan akhir). Lempar ValueError berisi pesan Indonesia."""
+    modes = normalize_modes(req_modes, arms)
+    turns = normalize_turns(req_turns, arms)
+    rules = effective_rules(arms, modes, turns)
+    validate_rules(arms, rules)
+    return modes, turns, rules
+
+
+@router.put("/intersections/{id_persimpangan}/aturan-lengan")
+def update_arm_rules(id_persimpangan: int, req: IntersectionRulesUpdate, db: Session = Depends(get_db), _=Depends(_admin)):
+    p = db.get(Persimpangan, id_persimpangan)
+    if not p:
+        raise HTTPException(404, "Persimpangan tidak ditemukan.")
+    arms = [j.arah for j in p.jalur]
+    try:
+        modes, turns, _rules = _parse_rules(req.mode_lengan, req.aturan_belok, arms)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    for j in p.jalur:
+        j.mode = modes.get(j.arah, "DUA_ARAH")
+        j.tujuan = json.dumps(turns[j.arah]) if j.arah in turns else None
+    db.commit()
+    db.refresh(p)
+    return _intersection_dict(p)
+
+
 @router.put("/intersections/{id_persimpangan}/bearing")
 def update_bearing(id_persimpangan: int, req: IntersectionBearingUpdate, db: Session = Depends(get_db), _=Depends(_admin)):
     p = db.get(Persimpangan, id_persimpangan)
@@ -215,11 +245,16 @@ def add_intersection(req: IntersectionCreate, db: Session = Depends(get_db), _=D
         paths = normalize_paths(req.garis_lengan, lengan)
     except ValueError as e:
         raise HTTPException(422, str(e))
+    try:
+        modes, turns, _rules = _parse_rules(req.mode_lengan, req.aturan_belok, lengan)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
     analyzed_feeds = _analyze_registration_feeds(req.vision_feeds, lengan)
     p = Persimpangan(nama_lokasi=nama, deskripsi=deskripsi, latitude=lat, longitude=lon,
                      detektor_virtual=True if req.detektor_virtual is None else req.detektor_virtual,
                      jalur=[Jalur(arah=a, vision_preview=analyzed_feeds.get(a, {}).get("preview"), bearing=bearings.get(a),
-                                  path=json.dumps(paths[a]) if a in paths else None) for a in lengan])
+                                  path=json.dumps(paths[a]) if a in paths else None,
+                                  mode=modes.get(a, "DUA_ARAH"), tujuan=json.dumps(turns[a]) if a in turns else None) for a in lengan])
     try:
         db.add(p)
         db.commit()

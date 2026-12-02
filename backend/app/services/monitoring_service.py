@@ -18,7 +18,7 @@ from app.models import (
 from app.ml.dataset import WINDOW
 from app.ml.predictor import get_predictor
 from app.services import corridor_view, green_corridor_service
-from app.services.arms import arm_type, effective_bearings, is_numbered
+from app.services.arms import arm_type, effective_bearings, is_numbered, rules_from_jalur
 from app.services.neuromorphic import IntersectionEngine, Params
 from app.services.sensor_source import CsvSensorSource, SensorOffline, SensorSource, SyntheticSensorSource
 from app.core.timeutil import utcnow
@@ -324,6 +324,7 @@ def dashboard(db: Session) -> dict:
             "arah_lengan": [j.arah for j in sorted(p.jalur, key=lambda j: j.id_jalur)],
             "bearing": effective_bearings(arms_sorted, {j.arah: j.bearing for j in p.jalur}),
             "garis_lengan": {j.arah: json.loads(j.path) for j in p.jalur if j.path},
+            "aturan_lengan": rules_from_jalur(sorted(p.jalur, key=lambda j: j.id_jalur)),
             "jumlah_kendaraan": sum(counts), "sensor_offline": offline,
             "kapasitas_jalur": settings.MAX_VEHICLES,
             "vision_feeds": [{

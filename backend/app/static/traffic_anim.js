@@ -210,12 +210,31 @@
     this.geo = opts.geo || GEO;
     this.arms = opts.geo ? (arms || []).filter(function (a) { return !!opts.geo[a]; })
                          : ORDER.filter(function (a) { return (arms || []).indexOf(a) >= 0; });
+    this.rules = opts.rules || null;   // { lengan: { mode, tujuan: [lengan] } } dari pengaturan persimpangan; kosong = bebas
     this.seed = opts.seed || 20261109;
     this.nextId = 1;
     this.lanes = {};
     this.cars = [];
     this.arms.forEach(function (a) { self.lanes[a] = { name: a, q: [], target: 0, green: false, timer: 0, spawnT: 0, excessT: 0 }; });
   }
+
+  /* Aturan lengan: HANYA_KELUAR tidak punya antrean masuk; tujuan belok dibatasi daftar `tujuan`. */
+  Sim.prototype.exitOnly = function (arm) {
+    var r = this.rules && this.rules[arm];
+    return !!r && r.mode === 'HANYA_KELUAR';
+  };
+  Sim.prototype.allowedExits = function (from) {
+    var self = this, options = this.arms.filter(function (a) { return a !== from; });
+    var r = this.rules && this.rules[from];
+    if (!r) return options;
+    if (r.mode === 'HANYA_KELUAR') return [];
+    var allowed = options.filter(function (a) { return (r.tujuan || []).indexOf(a) >= 0 && !self.exitOnlyBlocked(a); });
+    return allowed.length ? allowed : options.filter(function (a) { return !self.exitOnlyBlocked(a); });  // aturan tak cocok dengan lengan yang tergambar: jangan macet
+  };
+  Sim.prototype.exitOnlyBlocked = function (arm) {   // lengan HANYA_MASUK tidak pernah jadi tujuan
+    var r = this.rules && this.rules[arm];
+    return !!r && r.mode === 'HANYA_MASUK';
+  };
 
   Sim.prototype.rand = function () {  // LCG deterministik
     this.seed = (this.seed * 1664525 + 1013904223) % 4294967296;
@@ -266,7 +285,7 @@
     var self = this;
     this.arms.forEach(function (a) {
       var lane = self.lanes[a], d = data && data[a];
-      lane.target = d ? clamp(Math.round(d.n || 0), 0, MAX_SHOWN) : 0;
+      lane.target = d && !self.exitOnly(a) ? clamp(Math.round(d.n || 0), 0, MAX_SHOWN) : 0;
       lane.green = !!(d && d.green);
     });
     if (instant) this.snap();
@@ -286,7 +305,7 @@
   };
 
   Sim.prototype.pickExit = function (from) {
-    var self = this, options = this.arms.filter(function (a) { return a !== from; });
+    var self = this, options = this.allowedExits(from);
     if (!options.length) return null;
     var weights = options.map(function (a) { return isStraight(self.geo, from, a) ? 3 : 1; });
     var total = weights.reduce(function (s, w) { return s + w; }, 0), r = this.rand() * total;

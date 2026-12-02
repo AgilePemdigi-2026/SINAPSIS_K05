@@ -82,4 +82,23 @@ const bent = I.sketch(T, { center: C, names: ['Lengan 1'], paths: { 'Lengan 1': 
 const straight = I.sketch(T, { center: C, names: ['Lengan 1'], paths: { 'Lengan 1': line([0, 20], [60, 70]) } });
 assert(bent && straight && bent.inner !== straight.inner && !/NaN/.test(bent.svg));
 
+// spline: melewati semua titik, titik ujung tetap, tidak memotong tikungan seperti Chaikin, tidak melenceng jauh
+(function () {
+  const pts = [[0, 0], [0, 60], [20, 100], [60, 120], [140, 120]];
+  const sp = I.spline(pts, 4);
+  assert.deepStrictEqual(sp[0], pts[0]); assert.deepStrictEqual(sp[sp.length - 1], pts[pts.length - 1]);
+  pts.forEach(p => assert(sp.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1e-6), 'melewati titik ' + p));
+  const gap = Math.max.apply(null, sp.slice(1).map((q, i) => Math.hypot(q[0] - sp[i][0], q[1] - sp[i][1])));
+  assert(gap <= 6, 'jarak antar titik rapat (<= 1,5 x step), dapat ' + gap);
+  // jarak titik kurva ke garis patah asli tidak boleh jauh (tidak overshoot)
+  const dseg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+  const dev = Math.max.apply(null, sp.map(p => Math.min.apply(null, pts.slice(1).map((b, i) => dseg(p, pts[i], b)))));
+  assert(dev < 12, 'tidak overshoot, dapat ' + dev);
+  // lebih setia ke titik sudut daripada Chaikin (Chaikin memotong sudut)
+  const ch = I.smooth(pts, 2), near = (arr, p) => Math.min.apply(null, arr.map(q => Math.hypot(q[0] - p[0], q[1] - p[1])));
+  assert(near(sp, pts[2]) < near(ch, pts[2]), 'spline lebih dekat ke titik tikungan');
+  // tidak ada NaN pada titik kembar, 1-2 titik
+  assert(!JSON.stringify(I.spline([[0, 0], [0, 0], [10, 0], [10, 0], [20, 5]], 4)).includes('null'));
+  assert.strictEqual(I.spline([[0, 0]], 4).length, 1); assert.strictEqual(I.spline([[0, 0], [5, 5]], 4).length, 2);
+})();
 console.log('road_illus.test.js OK');

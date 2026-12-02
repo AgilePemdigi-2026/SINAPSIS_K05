@@ -57,6 +57,8 @@ class Jalur(Base):
     vision_preview: Mapped[str | None] = mapped_column(Text, nullable=True)
     path: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON [[lat, lon], ...]: garis jalan lengan dari tengah keluar
     bearing: Mapped[float | None] = mapped_column(Float, nullable=True)  # arah lengan di peta (derajat, 0 = utara, searah jarum jam)
+    mode: Mapped[str] = mapped_column(String(15), default="DUA_ARAH", server_default="DUA_ARAH")  # DUA_ARAH | HANYA_MASUK | HANYA_KELUAR
+    tujuan: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON [nama lengan tujuan]; NULL = bawaan (semua lengan lain)
 
     persimpangan: Mapped[Persimpangan] = relationship(back_populates="jalur")
 
