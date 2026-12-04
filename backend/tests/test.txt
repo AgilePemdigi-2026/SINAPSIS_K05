@@ -17,3 +17,15 @@ OpenStreetMap. Modul persepsi visual diimplementasikan memakai model YOLOv8n mel
 keputusan memadukan model neuron Leaky Integrate-and-Fire (LIF) dengan prediksi ensemble GBM dan SNN. Pemetaan selisih ini 
 memperjelas komponen apa saja yang sudah berjalan nyata di kode dibandingkan bagian yang masih berupa rancangan konseptual.
 
+
+Bagian 3: Evaluasi Posisi Progres Sprint 3 dan Pembagian Peran Tim
+Evaluasi terhadap laporan Sprint 3 Minggu 15 menunjukkan bahwa seluruh 11 item backlog dengan total bobot 37 effort points 
+telah mencapai sisa beban nol pada grafik burndown. Aplikasi kelompok sudah digabungkan dari Sprint 1 hingga Sprint 3 dan di-
+deploy menggunakan Docker di server Coolify pada domain sinapsis.calis.ai.id. Pengujian otomatis pada tahap awal tersebut 
+tercatat menghasilkan 254 tes pytest lulus dengan satu tes dilewati, 34 skenario BDD lulus, serta tiga berkas uji unit 
+JavaScript lulus. Kontribusi empat anggota tim juga dipetakan secara terperinci, meliputi manajemen repositori dan UI oleh 
+Rizki, mesin LIF dan GIS oleh Arya, pipeline computer vision YOLOv8 oleh Hassya, serta autentikasi dan fail-safe oleh 
+Ryandar. Pemetaan ini menegaskan bahwa fokus pekerjaan Hassya berpusat pada penguatan backend deteksi kendaraan YOLOv8 
+beserta integrasinya ke penentuan sinyal lampu.
+
+
