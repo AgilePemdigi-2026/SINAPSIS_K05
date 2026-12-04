@@ -451,7 +451,7 @@
         font: inherit;
         font-size: 12px;
         font-weight: 700;
-        padding: 5px 11px;
+        padding: 4px 10px;
         border-radius: 999px;
         border: 1px solid #c3cee3;
         background: #fff;
@@ -477,8 +477,105 @@
       .ae-list li {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
         font-size: 12px;
+        white-space: nowrap;
+      }
+      .ae-list .ae-btn {
+        padding: 3px 9px;
+        font-weight: 600;
+      }
+      .arm-rules {
+        margin-top: 10px;
+      }
+      .ae-rulesec {
+        border: 1px solid #dde4f2;
+        border-radius: 12px;
+        background: #f7f9fd;
+        padding: 0 12px;
+      }
+      .ae-rulesec > summary {
+        cursor: pointer;
+        padding: 10px 0;
+        font-size: 13px;
+        font-weight: 700;
+        color: #0f0945;
+        list-style-position: inside;
+      }
+      .ae-rulesec[open] > summary {
+        border-bottom: 1px solid #e3e9f5;
+        margin-bottom: 8px;
+      }
+      .ae-badge {
+        margin-left: 6px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #e8edf8;
+        font-size: 11px;
+        font-weight: 600;
+        color: #4a5578;
+      }
+      .ae-badge.on {
+        background: #0f0945;
+        color: #fff;
+      }
+      .ae-rnote {
+        margin: 0 0 8px;
+        font-size: 12px;
+        color: #3a4668;
+      }
+      .ae-matrix {
+        border-collapse: separate;
+        border-spacing: 4px;
+        margin: 0 0 10px;
+        font-size: 12px;
+      }
+      .ae-matrix th {
+        font-size: 11px;
+        font-weight: 600;
+        color: #5a6585;
+        text-align: center;
+      }
+      .ae-matrix th:first-child {
+        text-align: left;
+      }
+      .ae-matrix td {
+        text-align: center;
+      }
+      .ae-cell {
+        width: 30px;
+        height: 28px;
+        padding: 0;
+        border-radius: 8px;
+        border: 1px solid #c3cee3;
+        background: #fff;
+        color: #b3261e;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .ae-cell.on {
+        background: #0f0945;
+        border-color: #0f0945;
+        color: #fff;
+      }
+      .ae-na {
+        color: #aab3c8;
+      }
+      .ae-mode {
+        font: inherit;
+        font-size: 12px;
+        padding: 4px 8px;
+        border-radius: 8px;
+        border: 1px solid #c3cee3;
+        background: #fff;
+        color: #0f0945;
+      }
+      .ae-warn {
+        margin: 0 0 10px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #b3261e;
       }
       .ae-list li.cur {
         font-weight: 700;
@@ -618,13 +715,11 @@
     </div>
 
     <header class="topbar">
-      <div class="brand">
-        <div class="dishub-badge-dot">S</div>
-        <div>
-          <span class="logo">SINAPSIS</span>
-          <span class="brand-sub" style="display: block"
-            >Dinas Perhubungan · Telemetri lalu lintas</span
-          >
+      <div class="brand" style="display:flex !important;flex-direction:row !important;align-items:center !important;gap:12px !important;text-align:left !important;">
+        <div class="dishub-badge-dot" style="display:grid !important;place-items:center !important;width:38px !important;height:38px !important;flex-shrink:0 !important;margin:0 !important;">S</div>
+        <div style="display:flex !important;flex-direction:column !important;align-items:flex-start !important;justify-content:center !important;line-height:1.2 !important;">
+          <span class="logo" style="display:block !important;margin:0 !important;">SINAPSIS</span>
+          <span class="brand-sub" style="display:block !important;margin:2px 0 0 0 !important;">Dinas Perhubungan · Telemetri lalu lintas</span>
         </div>
       </div>
       <nav class="nav" aria-label="Navigasi utama">
@@ -775,6 +870,7 @@
                     <div id="armEditor" class="arm-editor" aria-label="Gambar lengan persimpangan di peta"></div>
                   </div>
                 </div>
+                <div id="armRules" class="arm-rules"></div>
                 <p id="armsHint" class="hint">
                   Klik titik persimpangan di peta, lalu gambar tiap lengan
                   mengikuti jalannya. Lengan diberi nomor sesuai urutan

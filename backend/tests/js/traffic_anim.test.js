@@ -187,7 +187,6 @@ assert.strictEqual(T.isStraight(T.GEO, 'Utara', 'Timur'), false);
   const G2 = T.curveGeo(['A'], { A: [[0, -30]] });
   assert(G2.geo.A.inPath.len > 100);
 })();
-
 // 16) fase kuning berhenti melepas/mengirim kendaraan baru
 (() => {
   const sim = new T.Sim(ALL);
@@ -200,5 +199,87 @@ assert.strictEqual(T.isStraight(T.GEO, 'Utara', 'Timur'), false);
   run(sim, 3);
   assert.strictEqual(sim.lanes.Utara.green, false);
   assert.strictEqual(queued(sim), before);
+})();
+
+// Antrean panjang saat hijau: mobil tidak pindah kolom, tidak bertumpuk, dan satu baris berangkat berdampingan
+(function () {
+  const sim = new T.Sim(ALL);
+  const data = (g) => ({ Utara: { n: 14, green: g }, Selatan: { n: 3, green: false }, Timur: { n: 0, green: false }, Barat: { n: 2, green: false } });
+  sim.update(data(false), true);
+  run(sim, 2);
+  sim.update(data(true));
+  const side = {}; let flips = 0, overlaps = 0, pairs = 0, crossed = {};
+  for (let i = 0; i < 60 * 15; i++) {
+    sim.step(1 / 60);
+    sim.lanes.Utara.q.forEach(c => {
+      const sgn = Math.sign(Math.round(c.lat));
+      if (side[c.id] !== undefined && side[c.id] !== 0 && sgn !== 0 && side[c.id] !== sgn) flips++;
+      if (sgn !== 0) side[c.id] = sgn;
+    });
+    const cs = sim.cars.filter(c => c.alpha > 0.9);
+    for (let a = 0; a < cs.length; a++) for (let b = a + 1; b < cs.length; b++) if (Math.abs(cs[a].x - cs[b].x) < 8 && Math.abs(cs[a].y - cs[b].y) < 8) overlaps++;
+    sim.cars.forEach(c => { if (c.state === 'cross' && c.lane === 'Utara' && crossed[c.id] === undefined) crossed[c.id] = i; });
+  }
+  const times = Object.values(crossed).sort((x, y) => x - y);
+  for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] <= 12) pairs++;
+  assert.strictEqual(flips, 0, 'mobil tidak boleh pindah kolom saat antrean maju');
+  assert.strictEqual(overlaps, 0, 'mobil tidak boleh bertumpuk');
+  assert(pairs >= 3, 'dua mobil satu baris berangkat berdampingan (selisih < 0,2 dtk)');
+})();
+
+// Aturan lengan: tujuan belok dibatasi, lengan hanya-keluar tanpa antrean, lengan hanya-masuk bukan tujuan
+(function () {
+  const G = T.GEO, endOf = (c) => c.path.pts[c.path.pts.length - 1];
+  const destOf = (c) => ALL.find(a => { const e = G[a].out.end, p = endOf(c); return Math.hypot(e[0] - p[0], e[1] - p[1]) < 1e-6; });
+  const run15 = (sim, data) => {
+    const seen = {};
+    sim.update(data, true);
+    for (let i = 0; i < 60 * 40; i++) {
+      sim.step(1 / 60);
+      sim.cars.forEach(c => { if (c.state === 'cross' && !seen[c.id]) seen[c.id] = { from: c.lane, to: destOf(c) }; });
+      sim.update(data);   // jaga data tetap: antrean terus terisi dan dilepas
+    }
+    return Object.values(seen);
+  };
+  const dat = (n, green) => ({ Utara: { n: n, green: green }, Selatan: { n: n, green: green }, Timur: { n: n, green: green }, Barat: { n: n, green: green } });
+
+  // tanpa aturan: tujuan beragam
+  let r = run15(new T.Sim(ALL), dat(6, true));
+  assert(new Set(r.filter(x => x.from === 'Utara').map(x => x.to)).size >= 2, 'tanpa aturan tujuan bebas');
+
+  // Utara hanya boleh ke Selatan; Barat tidak boleh ke Timur
+  const rules = {
+    Utara: { mode: 'DUA_ARAH', tujuan: ['Selatan'] }, Selatan: { mode: 'DUA_ARAH', tujuan: ['Utara', 'Timur', 'Barat'] },
+    Timur: { mode: 'DUA_ARAH', tujuan: ['Utara', 'Selatan', 'Barat'] }, Barat: { mode: 'DUA_ARAH', tujuan: ['Utara', 'Selatan'] },
+  };
+  r = run15(new T.Sim(ALL, { rules: rules }), dat(6, true));
+  assert(r.some(x => x.from === 'Utara'), 'Utara berangkat');
+  r.forEach(x => {
+    if (x.from === 'Utara') assert.strictEqual(x.to, 'Selatan', 'Utara hanya ke Selatan, dapat ' + x.to);
+    if (x.from === 'Barat') assert(x.to !== 'Timur', 'Barat tidak boleh ke Timur');
+    assert.notStrictEqual(x.to, x.from, 'tanpa putar balik');
+  });
+
+  // hanya-keluar: tidak ada antrean walau data bilang 10; hanya-masuk: tidak pernah jadi tujuan
+  const rules2 = {
+    Utara: { mode: 'DUA_ARAH', tujuan: ['Selatan', 'Timur', 'Barat'] }, Selatan: { mode: 'HANYA_KELUAR', tujuan: [] },
+    Timur: { mode: 'HANYA_MASUK', tujuan: ['Utara', 'Selatan', 'Barat'] }, Barat: { mode: 'DUA_ARAH', tujuan: ['Utara', 'Selatan', 'Timur'] },
+  };
+  const s2 = new T.Sim(ALL, { rules: rules2 });
+  s2.update(dat(10, true), true);
+  assert.strictEqual(s2.counts().Selatan, 0, 'lengan hanya-keluar tanpa antrean');
+  assert.strictEqual(s2.cars.filter(c => c.lane === 'Selatan').length, 0);
+  r = run15(new T.Sim(ALL, { rules: rules2 }), dat(10, true));
+  assert(r.length > 5);
+  r.forEach(x => { assert.notStrictEqual(x.from, 'Selatan'); assert.notStrictEqual(x.to, 'Timur', 'hanya-masuk bukan tujuan'); });
+
+  // aturan menyebut lengan yang tidak tergambar (pertigaan): tetap jalan, tidak macet
+  const arms3 = ['Selatan', 'Timur', 'Barat'];
+  const s3 = new T.Sim(arms3, { rules: { Selatan: { mode: 'DUA_ARAH', tujuan: ['Utara'] } } });
+  const d3 = { Selatan: { n: 5, green: true }, Timur: { n: 0 }, Barat: { n: 0 } };
+  s3.update(d3, true);
+  let moved = 0;
+  for (let i = 0; i < 60 * 15; i++) { s3.step(1 / 60); s3.update(d3); if (s3.cars.some(c => c.state === 'cross')) moved++; }
+  assert(moved > 0, 'aturan tidak cocok tidak boleh membekukan antrean');
 })();
 console.log('traffic_anim: semua uji lulus');

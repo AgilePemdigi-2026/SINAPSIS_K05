@@ -59,6 +59,36 @@
     }
     return cur;
   }
+  /* Kurva halus yang MELEWATI semua titik (Catmull-Rom sentripetal): bentuk jalan tetap setia pada titik yang
+     digambar dan tidak memotong tikungan seperti Chaikin. Titik awal & akhir tetap; `step` = jarak antar titik hasil. */
+  function spline(pts, step) {
+    var P = pts.map(function (p) { return [p[0], p[1]]; });
+    // buang titik kembar berurutan agar parameterisasi tidak nol
+    P = P.filter(function (p, i) { return !i || Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) > 1e-9; });
+    if (P.length < 3) return P;
+    var st = step > 0 ? step : 4, n = P.length;
+    var ext = [[2 * P[0][0] - P[1][0], 2 * P[0][1] - P[1][1]]].concat(P, [[2 * P[n - 1][0] - P[n - 2][0], 2 * P[n - 1][1] - P[n - 2][1]]]);
+    var out = [P[0]];
+    for (var i = 1; i < ext.length - 2; i++) {
+      var p0 = ext[i - 1], p1 = ext[i], p2 = ext[i + 1], p3 = ext[i + 2];
+      var t0 = 0, t1 = t0 + Math.sqrt(Math.hypot(p1[0] - p0[0], p1[1] - p0[1])),
+        t2 = t1 + Math.sqrt(Math.hypot(p2[0] - p1[0], p2[1] - p1[1])),
+        t3 = t2 + Math.sqrt(Math.hypot(p3[0] - p2[0], p3[1] - p2[1]));
+      var segs = Math.max(1, Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / st));
+      for (var j = 1; j <= segs; j++) {
+        if (j === segs) { out.push([p2[0], p2[1]]); break; }
+        var t = t1 + (t2 - t1) * j / segs, pt = [0, 0];
+        for (var d = 0; d < 2; d++) {
+          var a1 = lerp(p0[d], p1[d], t0, t1, t), a2 = lerp(p1[d], p2[d], t1, t2, t), a3 = lerp(p2[d], p3[d], t2, t3, t);
+          var b1 = lerp(a1, a2, t0, t2, t), b2 = lerp(a2, a3, t1, t3, t);
+          pt[d] = lerp(b1, b2, t1, t2, t);
+        }
+        out.push(pt);
+      }
+    }
+    return out;
+  }
+  function lerp(a, b, ta, tb, t) { return tb - ta < 1e-12 ? a : a + (b - a) * (t - ta) / (tb - ta); }
   /* Perpanjang polyline lurus searah segmen terakhir sampai panjang `len` (unit). */
   function extend(pts, len) {
     var out = pts.map(function (p) { return [p[0], p[1]]; }), cum = cumLen(out), tot = cum[cum.length - 1];
@@ -111,7 +141,7 @@
     var lines = {}, names = [];
     (o.names || []).forEach(function (n) {
       var p = o.paths && o.paths[n];
-      if (p && p.length) { lines[n] = smooth([[0, 0]].concat(p.map(function (q) { return toUnits(o.center, q); })), 2).slice(1); names.push(n); }
+      if (p && p.length) { lines[n] = spline([[0, 0]].concat(p.map(function (q) { return toUnits(o.center, q); })), 4).slice(1); names.push(n); }
     });
     if (!names.length || !T || !T.curveGeo) return null;
     var G = T.curveGeo(names, lines, RAD), roads = {}, ext = 0;
@@ -135,5 +165,5 @@
     };
   }
 
-  return { RAD: RAD, M_PER_UNIT: M_PER_UNIT, toUnits: toUnits, along: along, clip: clip, smooth: smooth, extend: extend, markup: markup, sketch: sketch };
+  return { RAD: RAD, M_PER_UNIT: M_PER_UNIT, toUnits: toUnits, along: along, clip: clip, smooth: smooth, spline: spline, extend: extend, markup: markup, sketch: sketch };
 });

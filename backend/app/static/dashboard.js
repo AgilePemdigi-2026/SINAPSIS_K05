@@ -1554,6 +1554,7 @@
         cg.appendChild(svg("text", { class: "tag-name rad", x: -34, y: -6 }, a));
         var radDetail = item.sensor_offline
           ? "Sensor offline"
+          : isExitOnly(item, a) ? "Keluar saja"
           : lane.jumlah_kendaraan + " kend. · " + pct + "% · " + densityWord(pct);
         cg.appendChild(svg("text", { class: "tag-detail rad", x: -56, y: 10 }, radDetail));
         cg.appendChild(svg("rect", { class: "tag-track", x: -56, y: 17, width: 112, height: 5, rx: 2.5 }));
@@ -1625,7 +1626,7 @@
         var pts = item.garis_lengan[a].slice(1).map(function (p) { return toUnits(item, p); });
         if (!Ill) { lines[a] = pts; return; }
         // tikungan dihaluskan, lalu lengan dipanjangkan lurus sampai tepi kotak peta (lintasan kendaraan ikut)
-        var sm = Ill.smooth([[0, 0]].concat(pts), 2), n = sm.length, q = sm[n - 1], r = sm[n - 2] || [0, 0];
+        var sm = (Ill.spline || Ill.smooth)([[0, 0]].concat(pts), Ill.spline ? 4 : 2), n = sm.length, q = sm[n - 1], r = sm[n - 2] || [0, 0];
         var dx = q[0] - r[0], dy = q[1] - r[1], dl = Math.hypot(dx, dy) || 1;
         var target = Math.max(LIVE_RAD.end, Math.min(LIVE_SIM_MAX, reachUnits(view, dx / dl, dy / dl) + 50));
         lines[a] = Ill.clip(Ill.extend(sm, target), LIVE_SIM_MAX).slice(1);
@@ -1763,7 +1764,8 @@
       chip.appendChild(el("b", null, armLabel(a, i)));
       var statusWord = isOff ? "Sensor offline" : densityWord(l.densitas_pct);
       var kendText = isOff ? "—" : l.jumlah_kendaraan + " kend.";
-      chip.appendChild(document.createTextNode(" " + kendText + " · " + statusWord +
+      if (isExitOnly(item, a)) chip.appendChild(document.createTextNode(" keluar saja"));
+      else chip.appendChild(document.createTextNode(" " + kendText + " · " + statusWord +
         (l.sinyal === "HIJAU" ? " · hijau " + l.durasi + " dtk" : "")));
       list.appendChild(chip);
     });
@@ -2066,12 +2068,23 @@
     paintCars();
     traffic.raf = window.requestAnimationFrame(frame);
   }
+  /* Lengan "hanya keluar" tidak punya antrean masuk, jadi tidak menampilkan jumlah kendaraan. */
+  function isExitOnly(item, arm) {
+    var r = item.aturan_lengan && item.aturan_lengan[arm];
+    return !!r && r.mode === "HANYA_KELUAR";
+  }
+
   function syncTraffic(item, arms, layers, root, geo) {
     var T = window.SinapsisTraffic;
     if (!T) return;
     var key = item.id_persimpangan + ":" + arms.join() + (geo && geo[arms[0]] ? ":" + geo[arms[0]].stop[0].toFixed(0) + ":" + arms.map(function (a) { return geo[a].bearing.toFixed(0); }).join() : "");
+    var rules = item.aturan_lengan || null;
+    key += ":" + (rules ? JSON.stringify(rules) : "");
     if (!traffic.sim || traffic.key !== key) {
-      traffic.sim = new T.Sim(arms, geo ? { geo: geo } : undefined);
+      var opts = {};
+      if (geo) opts.geo = geo;
+      if (rules) opts.rules = rules;
+      traffic.sim = new T.Sim(arms, opts);
       traffic.key = key;
       traffic.fresh = true;
     }

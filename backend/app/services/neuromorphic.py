@@ -191,6 +191,7 @@ class IntersectionEngine:
                     ),
                 )
             elif critical:
+                # Interlock critical lanes to one winner; refractory state and waiting time permit rotation.
                 green_lane = max(
                     critical,
                     key=lambda i: (

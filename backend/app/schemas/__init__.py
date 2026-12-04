@@ -58,6 +58,14 @@ class IntersectionCreate(BaseModel):
     vision_feeds: Optional[dict[str, str]] = None
     bearing: Optional[dict[str, float]] = None  # arah tiap lengan di peta (derajat dari utara, searah jarum jam)
     garis_lengan: Optional[dict[str, list[list[float]]]] = None  # garis jalan tiap lengan yang digambar di peta
+    mode_lengan: Optional[dict[str, str]] = None  # {lengan: DUA_ARAH | HANYA_MASUK | HANYA_KELUAR}; kosong = dua arah
+    aturan_belok: Optional[dict[str, list[str]]] = None  # {lengan asal: [lengan tujuan yang boleh]}; kosong = ke semua lengan lain
+
+
+class IntersectionRulesUpdate(BaseModel):
+    """Ganti aturan lengan persimpangan yang sudah terdaftar (yang tidak disebut kembali ke bawaan)."""
+    mode_lengan: Optional[dict[str, str]] = None
+    aturan_belok: Optional[dict[str, list[str]]] = None
 
 
 # ---- Persimpangan GIS (Ryan) — extended dengan atribut GIS ----------------
