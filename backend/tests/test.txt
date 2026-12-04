@@ -94,7 +94,14 @@ merata pada simulasi gangguan berkala. Daftar titik kritis ini langsung menjadi 
 secara berurutan.
 
 
-
+Bagian 10: Klarifikasi Penyimpanan Media dan Keamanan Pembersihan uploads/
+Sebelum menulis perubahan kode, dilakukan tanya jawab teknis mengenai empat hal krusial terkait penyimpanan media, perubahan 
+rasio video, batas durasi video, dan pencatatan JSON. Dijelaskan bahwa semua foto, video, dan JSON disimpan di 
+backend/app/static/uploads/ memakai nama UUID acak sehingga pembaruan feed pada lajur yang sama tidak menghapus file lama 
+maupun video mentah -source.mp4. Dipastikan bahwa menghapus seluruh isi folder uploads/ aman bagi aplikasi dan pengujian 
+pytest karena berkas uji tersimpan di direktori tersendiri. Dampak pembersihan hanya berupa potensi tautan rusak (404) di 
+tampilan CCTV apabila kolom vision_preview pada tabel jalur di sinapsis.db tidak ikut dikosongkan. Oleh karena itu, 
+disepakati mekanisme pembersihan serentak antara berkas fisik di disk dan referensi preview di database.
 
 
 
