@@ -126,7 +126,15 @@ video, dan JSON, sekaligus menghapus otomatis -source.mp4 serta membersihkan med
 admin.py.
 
 
-
+Bagian 13: Implementasi Pembersihan dan Manajemen Media oleh Copilot
+Copilot Agent menyelesaikan seluruh tahapan dengan menghapus 60 file lama dari uploads/ serta mengosongkan vision_preview 
+pada 32 baris tabel jalur di database. Pada yolo_service.py, ditambahkan validasi path, fungsi pembersihan media lama per 
+lajur dan per persimpangan, serta penghapusan otomatis file video sumber dan file sementara transcoding baik saat proses 
+sukses maupun gagal. Pada vision.py, pemanggilan pembersihan diletakkan sesudah media baru berhasil terbentuk dan database 
+diperbarui agar kegagalan inferensi tidak menghapus feed CCTV sebelumnya. Router admin.py juga dihubungkan dengan fungsi 
+pembersihan sehingga penghapusan persimpangan otomatis menghapus seluruh media terkait di disk. Selain itu, ditambahkan 
+pengamanan agar kegagalan pembuatan video anotasi mengembalikan pesan error alih-alih URL ke berkas sumber yang sudah 
+dihapus.
 
 
 
