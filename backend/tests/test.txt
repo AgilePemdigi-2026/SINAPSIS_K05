@@ -40,6 +40,34 @@ kekeliruan penomoran bab dan judul subbab. Seluruh temuan ini dirangkum sejak aw
 revisi laporan final.
 
 
+Bagian 5: Penetapan Fokus Backend dan Pengamatan Struktur Workspace
+Setelah konteks proyek terbaca penuh, pekerjaan difokuskan pada tugas backend untuk mendeteksi kendaraan dari video maupun 
+foto menggunakan YOLOv8 lalu menghitungnya guna mengatur lampu merah dan hijau. Tangkapan layar struktur folder SINAPSIS_K05 
+di VS Code ditinjau untuk melihat susunan direktori backend, frontend, docs, legacy-neric, serta berkas konfigurasi root 
+seperti Dockerfile dan docker-compose.yml. Dari tampilan Explorer tersebut langsung teridentifikasi keberadaan dua salinan 
+berkas bobot yolov8n.pt, masing-masing di root proyek dan di dalam folder backend. Terlihat pula beberapa berkas yang sedang 
+berstatus dimodifikasi secara lokal, yaitu Dockerfile, sinapsis.db, backend/README.md, serta sejumlah file di backend/app dan 
+backend/tests. Pengamatan awal ini menunjukkan perlunya audit codebase menyeluruh sebelum memulai perubahan agar seluruh 
+kontrak kode lama tetap aman.   
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
