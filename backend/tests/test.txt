@@ -29,3 +29,19 @@ Ryandar. Pemetaan ini menegaskan bahwa fokus pekerjaan Hassya berpusat pada peng
 beserta integrasinya ke penentuan sinyal lampu.
 
 
+Bagian 4: Identifikasi Inkonsistensi Antar-Dokumen Proyek
+Selama peninjauan kelima berkas tersebut, ditemukan pula sejumlah inkonsistensi administratif dan teknis yang perlu dicatat 
+untuk penyempurnaan dokumen UAS. Pada laporan UTS Bab II, diagram BPMN AS-IS dan TO-BE beserta penjelasannya ternyata masih 
+berisi studi kasus antrean pasien Poli THT RSUD, bukan alur lalu lintas SINAPSIS. Pada draf jurnal JISEBI, masih tersisa 
+elemen template seperti header nama penulis placeholder, abstrak generik, contoh tabel bawaan, pergeseran label pada Tabel 
+XXII, serta perbedaan nilai ambang kepercayaan antara metodologi dan hasil. Selain itu, paragraf penjelasan di bawah grafik 
+burndown laporan Sprint Minggu 15 masih memakai narasi akhir Sprint 2 sebesar 12 poin, sedangkan dokumen Data Mockup memiliki 
+kekeliruan penomoran bab dan judul subbab. Seluruh temuan ini dirangkum sejak awal agar tidak terlewat saat tim melakukan 
+revisi laporan final.
+
+
+
+
+
+
+
