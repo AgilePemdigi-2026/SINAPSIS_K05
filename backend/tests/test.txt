@@ -104,6 +104,15 @@ tampilan CCTV apabila kolom vision_preview pada tabel jalur di sinapsis.db tidak
 disepakati mekanisme pembersihan serentak antara berkas fisik di disk dan referensi preview di database.
 
 
+Bagian 11: Evaluasi Rasio Video, Batas 60 Detik, dan Efektivitas Timeline JSON
+Pada pembahasan rasio media, dijelaskan bahwa video menjadi gepeng setelah dideteksi karena prepare_frame memaksa dimensi ke 
+640x640, padahal Ultralytics YOLOv8 sudah melakukan letterboxing secara internal. Untuk durasi video, diklarifikasi bahwa 
+sistem sebenarnya tidak memotong video menjadi 15 detik, melainkan berisiko menyentuh batas timeout 120 detik apabila video 
+berdurasi panjang. Gagasan memotong video maksimal 60 detik untuk diputar berulang dinilai sangat baik, sedangkan usulan 
+batas ukuran 200 MB dinilai terlalu berat untuk pemrosesan sinkronus di Docker sehingga disarankan batas lebih ketat. 
+Sementara itu, penyimpanan timeline_counts dalam berkas JSON dinilai sudah sangat efektif dan ringan bagi tampilan dashboard 
+dibandingkan menjalankan YOLO berulang saat pemutaran video. Bagian yang perlu dibenahi justru menyambungkan isi JSON 
+tersebut ke SensorHub agar keputusan lampu benar-benar berubah dinamis mengikuti video.
 
 
 
