@@ -132,6 +132,56 @@
     return " · MERAH";
   }
 
+  function resolvedLaneVehicleCount(item, lane) {
+    if (!item || !lane) return 0;
+    var pid = item.id_persimpangan;
+    if (
+      typeof state !== "undefined" &&
+      state.liveVisionCounts &&
+      state.liveVisionCounts[pid] &&
+      Object.prototype.hasOwnProperty.call(state.liveVisionCounts[pid], lane.arah)
+    ) {
+      return Math.max(0, Number(state.liveVisionCounts[pid][lane.arah]) || 0);
+    }
+    if (
+      lane.sumber_data === "vision_image" ||
+      lane.sumber_data === "vision_video" ||
+      (item.detection_result &&
+        item.counts &&
+        Object.prototype.hasOwnProperty.call(item.counts, lane.arah))
+    ) {
+      return detectionCount(item, lane.arah);
+    }
+    return Math.max(0, Number(lane.jumlah_kendaraan) || 0);
+  }
+
+  function pushLiveVisionToTraffic() {
+    if (typeof state === "undefined" || !state.data) return;
+    var item = currentItem();
+    if (!item || !traffic.sim || !Array.isArray(item.jalur)) return;
+    var data = {};
+    item.jalur.forEach(function (l) {
+      data[l.arah] = {
+        n: resolvedLaneVehicleCount(item, l),
+        green: l.sinyal === "HIJAU" && !item.data_usang,
+        yellow: l.fase_sinyal === "KUNING",
+        seconds: l.sisa_detik,
+      };
+    });
+    traffic.sim.update(data, !animEnabled());
+    paintCars();
+    var liveChips = document.querySelectorAll(".live-arms .live-arm");
+    if (liveChips && liveChips.length === item.jalur.length) {
+      item.jalur.forEach(function (l, idx) {
+        var chip = liveChips[idx];
+        var valEl = chip && chip.querySelector("b, .v, span:last-child");
+        if (valEl && /\d+\s*kend\./.test(valEl.textContent)) {
+          valEl.textContent = resolvedLaneVehicleCount(item, l) + " kend.";
+        }
+      });
+    }
+  }
+
   function updateVideoTimelineLabel(video) {
     var points = video._visionTimelineCounts;
     var overlay = video._visionTimelineOverlay;
@@ -145,18 +195,35 @@
     }
     if (!selected) return;
 
+    var liveCount = Math.max(0, Number(selected.count) || 0);
     var text = cctvCountText(
       video._visionTimelinePrefix,
-      selected.count,
+      liveCount,
       video._visionTimelineCapacity,
     );
     if (overlay.textContent !== text) overlay.textContent = text;
+
+    if (
+      typeof state !== "undefined" &&
+      video._visionIntersectionId != null &&
+      video._visionLaneName
+    ) {
+      state.liveVisionCounts = state.liveVisionCounts || {};
+      var bucket = (state.liveVisionCounts[video._visionIntersectionId] =
+        state.liveVisionCounts[video._visionIntersectionId] || {});
+      if (bucket[video._visionLaneName] !== liveCount) {
+        bucket[video._visionLaneName] = liveCount;
+        pushLiveVisionToTraffic();
+      }
+    }
   }
 
-  function bindCctvTimeline(video, source, overlay, prefix, capacity) {
+  function bindCctvTimeline(video, source, overlay, prefix, capacity, intersectionId, laneName) {
     video._visionTimelineOverlay = overlay;
     video._visionTimelinePrefix = prefix;
     video._visionTimelineCapacity = capacity;
+    if (intersectionId != null) video._visionIntersectionId = intersectionId;
+    if (laneName) video._visionLaneName = laneName;
     if (!video._visionTimelineListenerAttached) {
       video.addEventListener("timeupdate", function () {
         updateVideoTimelineLabel(this);
@@ -867,6 +934,8 @@
           caption,
           feed.arah + " - ",
           item.kapasitas_jalur,
+          item.id_persimpangan,
+          feed.arah,
         );
       }
       orderedCards.push(card);
@@ -983,6 +1052,8 @@
           cameraLabel,
           labelPrefix,
           item.kapasitas_jalur,
+          item.id_persimpangan,
+          arah,
         );
       }
 
@@ -1763,7 +1834,8 @@
       var chip = el("span", "live-chip " + (isOff ? "c-offline" : densityClass(l.densitas_pct).replace("q-", "c-")));
       chip.appendChild(el("b", null, armLabel(a, i)));
       var statusWord = isOff ? "Sensor offline" : densityWord(l.densitas_pct);
-      var kendText = isOff ? "—" : l.jumlah_kendaraan + " kend.";
+      var liveN = resolvedLaneVehicleCount(item, l);
+      var kendText = isOff ? "—" : liveN + " kend.";
       if (isExitOnly(item, a)) chip.appendChild(document.createTextNode(" keluar saja"));
       else chip.appendChild(document.createTextNode(" " + kendText + " · " + statusWord +
         (l.sinyal === "HIJAU" ? " · hijau " + l.durasi + " dtk" : "")));
@@ -2106,7 +2178,7 @@
       }
       traffic.previousSignals[l.arah] = l.sinyal;
       data[l.arah] = {
-        n: l.jumlah_kendaraan,
+        n: resolvedLaneVehicleCount(item, l),
         green: green,
         yellow: yellow,
         seconds: l.sisa_detik,
