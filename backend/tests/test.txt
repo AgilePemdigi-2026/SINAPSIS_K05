@@ -83,6 +83,42 @@ saja. Di sisi lain, endpoint /detect-intersection serta WebSocket /api/vision/st
 database maupun pemanggilan siklus keputusan lampu.
 
 
+Bagian 9: Pemetaan Kondisi Awal Mesin Keputusan LIF dan Titik Kritis Integrasi
+Analisis terhadap neuromorphic.py dan monitoring_service.py menunjukkan bahwa otak pengambil keputusan sinyal sebenarnya 
+sudah bekerja melalui model neuron LIF dengan kapasitas acuan 20 kendaraan per lengan. Namun teridentifikasi beberapa titik 
+kritis, termasuk fakta bahwa POST /api/monitoring/refresh tetap membaca traffic.csv atau data sintetis sehingga menimpa 
+hasil deteksi YOLOv8. Pada skenario kritis saat dua lengan atau lebih sama-sama memiliki minimal 17 kendaraan, cabang logika 
+lama memungkinkan lebih dari satu lengan menyala hijau secara bersamaan. Ditemukan pula bahwa jalur ber-kepadatan rendah 
+berisiko jarang mendapat giliran hijau karena ketiadaan batas tunggu maksimum, serta rotasi mode fail-safe tidak bergilir 
+merata pada simulasi gangguan berkala. Daftar titik kritis ini langsung menjadi dasar penyusunan prioritas perbaikan backend 
+secara berurutan.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
