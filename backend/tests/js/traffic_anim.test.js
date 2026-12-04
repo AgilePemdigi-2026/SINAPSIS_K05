@@ -187,6 +187,20 @@ assert.strictEqual(T.isStraight(T.GEO, 'Utara', 'Timur'), false);
   const G2 = T.curveGeo(['A'], { A: [[0, -30]] });
   assert(G2.geo.A.inPath.len > 100);
 })();
+// 16) fase kuning berhenti melepas/mengirim kendaraan baru
+(() => {
+  const sim = new T.Sim(ALL);
+  sim.update({
+    Utara: { n: 6, green: false, yellow: true, seconds: 3 },
+  }, true);
+  assert.strictEqual(sim.lanes.Utara.yellow, true);
+  assert.strictEqual(sim.lanes.Utara.countdown, 3);
+  const before = queued(sim);
+  run(sim, 3);
+  assert.strictEqual(sim.lanes.Utara.green, false);
+  assert.strictEqual(queued(sim), before);
+})();
+
 // Antrean panjang saat hijau: mobil tidak pindah kolom, tidak bertumpuk, dan satu baris berangkat berdampingan
 (function () {
   const sim = new T.Sim(ALL);
@@ -212,6 +226,7 @@ assert.strictEqual(T.isStraight(T.GEO, 'Utara', 'Timur'), false);
   assert.strictEqual(overlaps, 0, 'mobil tidak boleh bertumpuk');
   assert(pairs >= 3, 'dua mobil satu baris berangkat berdampingan (selisih < 0,2 dtk)');
 })();
+
 // Aturan lengan: tujuan belok dibatasi, lengan hanya-keluar tanpa antrean, lengan hanya-masuk bukan tujuan
 (function () {
   const G = T.GEO, endOf = (c) => c.path.pts[c.path.pts.length - 1];

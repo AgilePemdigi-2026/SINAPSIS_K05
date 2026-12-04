@@ -11,6 +11,7 @@
   var MODE = /\/add\/?$/.test(window.location.pathname) ? "add" : "list";
   var MSG_OK = "Persimpangan baru berhasil ditambahkan!";
   var MSG_NAMA = "Nama lokasi persimpangan wajib diisi!"; // REQ-13
+  var MAX_VIDEO_UPLOAD_BYTES = 40 * 1024 * 1024;
   var DESK_MAX = 250; // SRS 3.1.2
   var POLL_MS = 5000;
   var LANES = ["Utara", "Selatan", "Timur", "Barat"];
@@ -966,6 +967,12 @@
           input.value = "";
           return;
         }
+        if (isVideo && file.size > MAX_VIDEO_UPLOAD_BYTES) {
+          showError("Ukuran video maksimal 40 MB.");
+          toast("Ukuran video maksimal 40 MB.");
+          input.value = "";
+          return;
+        }
         update.disabled = true;
         update.textContent = "Menganalisis...";
         var uploadForm = new FormData();
@@ -981,6 +988,11 @@
           ).then(function (body) {
             if (!body.video_url) {
               throw new Error("Server tidak mengembalikan URL video.");
+            }
+            if (body.trimmed === true) {
+              toast(
+                "Video melebihi 60 detik dan otomatis dipotong menjadi 60 detik pertama.",
+              );
             }
             saveVisionPreview(
               intersection.id_persimpangan,
@@ -1032,11 +1044,12 @@
           .catch(function (error) {
             update.disabled = false;
             update.textContent = "Update Vision";
-            var message =
-              "Gagal memproses gambar pada server: " +
-              lane.arah +
-              ". " +
-              (error.message || "Silakan coba lagi.");
+            var message = isVideo
+              ? error.message || "Gagal memproses video pada server."
+              : "Gagal memproses gambar pada server: " +
+                lane.arah +
+                ". " +
+                (error.message || "Silakan coba lagi.");
             showError(message);
             toast(message);
           });
@@ -1513,6 +1526,12 @@
           return;
         }
         if (isVideo) {
+          if (file.size > MAX_VIDEO_UPLOAD_BYTES) {
+            showError("Ukuran video maksimal 40 MB.");
+            toast("Ukuran video maksimal 40 MB.");
+            input.value = "";
+            return;
+          }
           var videoForm = new FormData();
           videoForm.append("video", file);
           button.disabled = true;
@@ -1524,6 +1543,11 @@
             .then(function (body) {
               if (!body.video_url) {
                 throw new Error("Server tidak mengembalikan URL video.");
+              }
+              if (body.trimmed === true) {
+                toast(
+                  "Video melebihi 60 detik dan otomatis dipotong menjadi 60 detik pertama.",
+                );
               }
               state.registrationVision[lane] = body.video_url;
               clear(preview);
@@ -1540,8 +1564,7 @@
               button.disabled = false;
               button.textContent = "Upload Vision";
               var message =
-                "Gagal memproses video pada server: " +
-                (error.message || "Silakan coba lagi.");
+                error.message || "Gagal memproses video pada server.";
               showError(message);
               toast(message);
               input.value = "";

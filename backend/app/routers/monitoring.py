@@ -1,5 +1,5 @@
 """Fitur Pantau Kondisi Lalu Lintas (REQ-7..10): dashboard, refresh, siklus manual, riwayat, alert."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -25,10 +25,17 @@ def get_dashboard(db: Session = Depends(get_db), _=Depends(_view)):
 
 
 @router.post("/refresh")
-def refresh(db: Session = Depends(get_db), _=Depends(_view)):
+def refresh(
+    respect_phase: bool = Query(False),
+    db: Session = Depends(get_db),
+    _=Depends(_view),
+):
     """Muat ulang data: jalankan satu siklus di semua persimpangan; coba sambung ulang sensor."""
     for p in db.scalars(select(Persimpangan)).all():
-        svc.run_cycle(db, p)
+        if respect_phase:
+            svc.tick_live_cycle(db, p)
+        else:
+            svc.run_cycle(db, p)
     data = svc.dashboard(db)
     data["pesan"] = "Data lalu lintas berhasil dimuat ulang."
     # Generate alert otomatis dari data dashboard

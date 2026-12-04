@@ -75,6 +75,9 @@
     media.src = source;
     if (cssClass) media.className = cssClass;
     if (media.tagName === "VIDEO") {
+      media.style.width = "100%";
+      media.style.height = "100%";
+      media.style.setProperty("object-fit", "contain", "important");
       media.controls = true;
       media.autoplay = true;
       media.loop = true;
@@ -84,6 +87,124 @@
       media.alt = altText || "Feed CCTV SINAPSIS";
     }
     return media;
+  }
+
+  function updateCctvMedia(container, source, altText) {
+    var media = container.querySelector("video, img");
+    var sourceIsVideo = isVideoSource(source);
+    if (
+      media &&
+      (media.tagName === "VIDEO") === sourceIsVideo &&
+      media.getAttribute("src") === source
+    ) {
+      return media;
+    }
+
+    var replacement = createCctvMedia(source, altText);
+    if (media) {
+      container.replaceChild(replacement, media);
+    } else {
+      container.insertBefore(replacement, container.firstChild);
+    }
+    return replacement;
+  }
+
+  function cctvCountText(prefix, count, capacity) {
+    var countValue = Number(count);
+    var capacityValue = Number(capacity) || 20;
+    var percentage = Math.round((countValue / capacityValue) * 100);
+    return prefix + countValue + " kendaraan · " + densityWord(percentage);
+  }
+
+  function cctvPhaseText(lane) {
+    var phase = lane && lane.fase_sinyal
+      ? lane.fase_sinyal
+      : lane && lane.sinyal
+        ? lane.sinyal
+        : "MERAH";
+    if (phase === "HIJAU" || phase === "KUNING") {
+      var remaining = lane.sisa_detik;
+      if (remaining === null || remaining === undefined) {
+        remaining = lane.durasi;
+      }
+      return " · " + phase + " (" + remaining + "s)";
+    }
+    return " · MERAH";
+  }
+
+  function updateVideoTimelineLabel(video) {
+    var points = video._visionTimelineCounts;
+    var overlay = video._visionTimelineOverlay;
+    if (!points || !points.length || !overlay) return;
+
+    var second = Math.floor(video.currentTime);
+    var selected = null;
+    for (var index = 0; index < points.length; index++) {
+      if (Number(points[index].time) > second) break;
+      selected = points[index];
+    }
+    if (!selected) return;
+
+    var text = cctvCountText(
+      video._visionTimelinePrefix,
+      selected.count,
+      video._visionTimelineCapacity,
+    );
+    if (overlay.textContent !== text) overlay.textContent = text;
+  }
+
+  function bindCctvTimeline(video, source, overlay, prefix, capacity) {
+    video._visionTimelineOverlay = overlay;
+    video._visionTimelinePrefix = prefix;
+    video._visionTimelineCapacity = capacity;
+    if (!video._visionTimelineListenerAttached) {
+      video.addEventListener("timeupdate", function () {
+        updateVideoTimelineLabel(this);
+      });
+      video._visionTimelineListenerAttached = true;
+    }
+
+    if (video._visionTimelineSource !== source) {
+      video._visionTimelineSource = source;
+      video._visionTimelineCounts = null;
+      var metadataUrl = String(source).replace(
+        /\.(mp4|avi|mov|m4v)(?=[?#]|$)/i,
+        ".json",
+      );
+      if (metadataUrl !== source) {
+        fetch(metadataUrl)
+          .then(function (response) {
+            if (response.status === 404) return null;
+            if (!response.ok) {
+              throw new Error("Metadata timeline gagal dimuat (HTTP " + response.status + ").");
+            }
+            return response.json();
+          })
+          .then(function (body) {
+            if (
+              !body ||
+              video._visionTimelineSource !== source ||
+              !Array.isArray(body.timeline_counts)
+            ) {
+              return;
+            }
+            var points = body.timeline_counts.filter(function (point) {
+              return (
+                point &&
+                isFinite(Number(point.time)) &&
+                isFinite(Number(point.count))
+              );
+            });
+            if (!points.length) return;
+            video._visionTimelineCounts = points;
+            updateVideoTimelineLabel(video);
+          })
+          .catch(function (error) {
+            console.warn("Metadata timeline CCTV tidak dapat dimuat.", error);
+          });
+      }
+    }
+    updateVideoTimelineLabel(video);
   }
 
   /* ---------- indikator memuat (skeleton) ---------- */
@@ -331,11 +452,100 @@
     renderSelect(data);
     renderStatusList(data);
     renderDiagram(data);
+    renderAiDecision(data);
     renderMetrics(data);
     renderPrediction(data);
     renderTelemetry(data);
     renderCctv();
     renderGis(data);
+  }
+
+  function renderAiDecision(data) {
+    var panel = $("aiDecisionPanel");
+    if (!panel) return;
+    clear(panel);
+    var item = currentItem();
+    if (!item) {
+      panel.appendChild(el("span", "muted", "Belum ada keputusan otak AI."));
+      return;
+    }
+    var mode = item.mode_operasi || "ADAPTIF_AI";
+    var modeLabel =
+      mode === "KORIDOR_DARURAT"
+        ? "Koridor Darurat"
+        : mode === "FAIL_SAFE"
+          ? "Fail-Safe"
+          : "LIF Adaptif";
+    var sources = item.sumber_aktif || {};
+    var sourceText = Object.keys(sources).length
+      ? Object.keys(sources).join(", ")
+      : "Belum ada sumber";
+    var sourceLabels = {
+      vision_video: "Vision Video",
+      vision_image: "Vision Foto",
+      csv: "Dataset Pilot",
+      synthetic: "Sintetis",
+      fail_safe: "Fail-Safe",
+    };
+    sourceText = Object.keys(sources).map(function (key) {
+      return sourceLabels[key] || key;
+    }).join(", ");
+    var head = el("div", "ai-decision-head");
+    head.appendChild(el("span", "badge", "Mode: " + modeLabel));
+    head.appendChild(el("span", "badge", "Sumber: " + sourceText));
+    head.appendChild(el(
+      "span",
+      "badge",
+      (item.fase_aktif || "HIJAU") +
+        " · Sisa " +
+        (item.sisa_detik_fase || 0) +
+        " / " +
+        (item.durasi_fase_aktif || 0) +
+        " dtk",
+    ));
+    panel.appendChild(head);
+    var active = item.jalur.filter(function (lane) {
+      return lane.sinyal === "HIJAU" ||
+        lane.fase_sinyal === "KUNING" ||
+        lane.arah === item.lajur_aktif;
+    });
+    if (active.length) {
+      panel.appendChild(el(
+        "p",
+        null,
+        active.map(function (lane) {
+          var phaseText =
+            (lane.fase_sinyal || lane.sinyal) === "KUNING"
+              ? "KUNING · Sisa " + (lane.sisa_detik || lane.durasi_kuning || 0) + " dtk"
+              : "HIJAU · Sisa " + (lane.sisa_detik || lane.durasi) + " dtk";
+          return lane.arah + " · " + phaseText + " · " + (lane.alasan || "Keputusan otak AI");
+        }).join(" | "),
+      ));
+    } else {
+      panel.appendChild(el("p", null, "Tidak ada lajur aktif hijau."));
+    }
+    var table = el("table", "ai-decision-table");
+    var thead = el("thead");
+    thead.innerHTML =
+      "<tr><th>Lajur</th><th>Status</th><th>Kendaraan</th><th>SMP</th><th>Membran/Spike</th><th>Tunggu</th></tr>";
+    table.appendChild(thead);
+    var tbody = el("tbody");
+    item.jalur.forEach(function (lane) {
+      var tr = el("tr");
+      tr.appendChild(el("td", null, lane.arah));
+      tr.appendChild(el("td", null, lane.sinyal));
+      tr.appendChild(el("td", null, String(lane.jumlah_kendaraan)));
+      tr.appendChild(el("td", null, lane.smp_load == null ? "—" : String(lane.smp_load)));
+      tr.appendChild(el(
+        "td",
+        null,
+        String(lane.membrane_potential) + " / " + (lane.status_spike || lane.spike ? "Spike" : "Tidak"),
+      ));
+      tr.appendChild(el("td", null, String(lane.wait_cycles || 0)));
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    panel.appendChild(table);
   }
 
   /* ---------- peta GIS dan koridor hijau (Fitur 9) ---------- */
@@ -586,7 +796,6 @@
   function renderCctv() {
     var box = $("cctvFeed");
     if (!box) return;
-    clear(box);
     var item = currentItem();
     var feeds =
       item && item.snapshots
@@ -599,6 +808,7 @@
             })
         : [];
     if (!feeds.length) {
+      clear(box);
       var empty = el("div", "cctv-empty");
       empty.appendChild(el("strong", null, "Snapshot belum tersedia"));
       empty.appendChild(
@@ -611,28 +821,69 @@
       box.appendChild(empty);
       return;
     }
-    var grid = el("div", "cctv-grid");
+    var grid = box.querySelector(".cctv-grid");
+    if (!grid) {
+      clear(box);
+      grid = el("div", "cctv-grid");
+      box.appendChild(grid);
+    }
+    var cardsByLane = {};
+    Array.prototype.forEach.call(
+      grid.querySelectorAll(".cctv-snapshot"),
+      function (card) {
+        cardsByLane[card.getAttribute("data-lane")] = card;
+      },
+    );
+    var orderedCards = [];
     feeds.forEach(function (feed) {
-      var card = el("figure", "cctv-snapshot");
-      var media = createCctvMedia(
+      var card = cardsByLane[feed.arah];
+      if (!card) {
+        card = el("figure", "cctv-snapshot");
+        card.setAttribute("data-lane", feed.arah);
+      }
+      updateCctvMedia(
+        card,
         feed.preview,
         "Snapshot YOLOv8 Lajur " + feed.arah,
       );
-      card.appendChild(media);
       var count = detectionCount(item, feed.arah);
-      var pct = item && item.kapasitas_jalur
-        ? Math.round((count / item.kapasitas_jalur) * 100)
-        : Math.round((count / 20) * 100);
-      card.appendChild(
-        el(
-          "figcaption",
-          null,
-          feed.arah + " - " + count + " kendaraan · " + densityWord(pct),
-        ),
-      );
-      grid.appendChild(card);
+      var caption = card.querySelector("figcaption");
+      if (!caption) {
+        caption = el("figcaption");
+        card.appendChild(caption);
+      }
+      caption.textContent = cctvCountText(
+        feed.arah + " - ",
+        count,
+        item.kapasitas_jalur,
+      ) + cctvPhaseText(item.jalur.find(function (lane) {
+        return lane.arah === feed.arah;
+      }));
+      var video = card.querySelector("video");
+      if (video) {
+        bindCctvTimeline(
+          video,
+          feed.preview,
+          caption,
+          feed.arah + " - ",
+          item.kapasitas_jalur,
+        );
+      }
+      orderedCards.push(card);
+      delete cardsByLane[feed.arah];
     });
-    box.appendChild(grid);
+    Object.keys(cardsByLane).forEach(function (arah) {
+      grid.removeChild(cardsByLane[arah]);
+    });
+    var orderChanged = grid.children.length !== orderedCards.length;
+    for (var index = 0; !orderChanged && index < orderedCards.length; index++) {
+      orderChanged = grid.children[index] !== orderedCards[index];
+    }
+    if (orderChanged) {
+      orderedCards.forEach(function (card) {
+        grid.appendChild(card);
+      });
+    }
   }
 
   /* ---------- tampilan CCTV (monitor besar, satu kotak per lengan) ----------
@@ -662,62 +913,122 @@
     paintView();
     if (state.data) renderDiagram(state.data);
   }
-  function wallCols(n) {
-    return n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4;
-  }
   function renderCctvWall(box, item, arms) {
-    var wall = el("div", "cctv-wall");
-    wall.style.setProperty("--cols", String(wallCols(arms.length)));
+    var wall = box.querySelector(".cctv-wall");
+    if (!wall) {
+      wall = el("div", "cctv-wall");
+      box.appendChild(wall);
+    }
     var snaps = item.snapshots || {};
+    var tilesByLane = {};
+    Array.prototype.forEach.call(
+      wall.querySelectorAll(".cctv-tile"),
+      function (tile) {
+        tilesByLane[tile.getAttribute("data-lane")] = tile;
+      },
+    );
+    var orderedTiles = [];
+
     arms.forEach(function (arah, i) {
       var lane = null;
       item.jalur.forEach(function (l) {
         if (l.arah === arah) lane = l;
       });
-      var tile = el("figure", "cctv-tile");
-      var screen = el("div", "cctv-screen");
-      if (snaps[arah]) {
-        var media = createCctvMedia(
-          snaps[arah],
+      var tile = tilesByLane[arah];
+      if (!tile) {
+        tile = el("figure", "cctv-tile");
+        tile.setAttribute("data-lane", arah);
+        tile.appendChild(el("div", "cctv-screen"));
+      }
+      var screen = tile.querySelector(".cctv-screen");
+      var source = snaps[arah];
+      var media = screen.querySelector("video, img");
+      if (source) {
+        var placeholder = screen.querySelector(".cctv-noimg");
+        updateCctvMedia(
+          screen,
+          source,
           "Feed CCTV lengan " + arah,
         );
-        screen.appendChild(media);
+        if (placeholder) {
+          screen.removeChild(placeholder);
+        }
       } else {
-        screen.appendChild(el("span", "cctv-noimg", "Belum ada feed"));
+        if (media) screen.removeChild(media);
+        if (!screen.querySelector(".cctv-noimg")) {
+          screen.insertBefore(
+            el("span", "cctv-noimg", "Belum ada feed"),
+            screen.firstChild,
+          );
+        }
       }
+
       var detectionCountForLane = detectionCount(item, arah);
-      var lanePct = item && item.kapasitas_jalur
-        ? Math.round((detectionCountForLane / item.kapasitas_jalur) * 100)
-        : Math.round((detectionCountForLane / 20) * 100);
-      screen.appendChild(
-        el(
-          "span",
-          "cctv-cam",
-          "CAM " +
-            (i + 1) +
-            " · " +
-            arah +
-            " - " +
-            detectionCountForLane +
-            " kendaraan · " +
-            densityWord(lanePct),
-        ),
-      );
-      if (lane && lane.sinyal) {
-        var on = lane.sinyal === "HIJAU";
-        screen.appendChild(el("span", "cctv-sig " + (on ? "go" : "stop"), on ? "HIJAU" : "MERAH"));
+      var cameraLabel = screen.querySelector(".cctv-cam");
+      if (!cameraLabel) {
+        cameraLabel = el("span", "cctv-cam");
+        screen.appendChild(cameraLabel);
       }
-      tile.appendChild(screen);
-      var cap =
-        arah +
-        " - " +
-        detectionCountForLane +
-        " kendaraan · " +
-        densityWord(lanePct);
-      tile.appendChild(el("figcaption", null, cap));
-      wall.appendChild(tile);
+      var labelPrefix = "CAM " + (i + 1) + " · " + arah + " · ";
+      cameraLabel.textContent = cctvCountText(
+        labelPrefix,
+        detectionCountForLane,
+        item.kapasitas_jalur,
+      );
+      media = screen.querySelector("video, img");
+      if (media && media.tagName === "VIDEO") {
+        bindCctvTimeline(
+          media,
+          source,
+          cameraLabel,
+          labelPrefix,
+          item.kapasitas_jalur,
+        );
+      }
+
+      var signal = screen.querySelector(".cctv-sig");
+      if (!signal) {
+        signal = el("span", "cctv-sig");
+        screen.appendChild(signal);
+      }
+      var on =
+        !!lane && String(lane.sinyal || "").toUpperCase() === "HIJAU";
+      signal.className = "cctv-sig " + (on ? "go" : "stop");
+      signal.textContent = on ? "HIJAU" : "MERAH";
+      var phase = lane && lane.fase_sinyal
+        ? lane.fase_sinyal
+        : (on ? "HIJAU" : "MERAH");
+      signal.textContent =
+        phase +
+        (phase === "MERAH"
+          ? ""
+          : " (" + (lane.sisa_detik == null ? lane.durasi : lane.sisa_detik) + "s)");
+
+      orderedTiles.push(tile);
+      delete tilesByLane[arah];
     });
-    box.appendChild(wall);
+
+    Object.keys(tilesByLane).forEach(function (arah) {
+      wall.removeChild(tilesByLane[arah]);
+    });
+    var orderChanged = wall.children.length !== orderedTiles.length;
+    for (var index = 0; !orderChanged && index < orderedTiles.length; index++) {
+      orderChanged = wall.children[index] !== orderedTiles[index];
+    }
+    if (orderChanged) {
+      orderedTiles.forEach(function (tile) {
+        wall.appendChild(tile);
+      });
+    }
+  }
+
+  function appendDiagramStatus(box, node) {
+    var wall = state.view === "cctv" ? box.querySelector(".cctv-wall") : null;
+    if (wall) {
+      box.insertBefore(node, wall);
+    } else {
+      box.appendChild(node);
+    }
   }
 
   /* ---------- diagram persimpangan (SVG) ----------
@@ -1002,7 +1313,9 @@
   }
 
   function drawSignal(g, cfg, lane) {
-    var green = lane.sinyal === "HIJAU";
+    var visualSignal = lane._visual_signal || lane.sinyal;
+    var green = visualSignal === "HIJAU";
+    var yellow = visualSignal === "KUNING";
     var x = cfg.sig.x,
       y = cfg.sig.y;
     g.appendChild(
@@ -1028,14 +1341,32 @@
           r: 9,
         }),
       );
+    if (yellow)
+      g.appendChild(
+        svg("circle", {
+          class: "lamp-glow-yellow",
+          cx: x + 9,
+          cy: y + 20,
+          r: 9,
+        }),
+      );
     g.appendChild(
       svg("circle", {
-        class: green ? "lamp-red-off" : "lamp-red-on",
+        class: yellow ? "lamp-red-off" : (green ? "lamp-red-off" : "lamp-red-on"),
         cx: x + 9,
         cy: y + 11,
         r: 6,
       }),
     );
+    if (yellow)
+      g.appendChild(
+        svg("circle", {
+          class: "lamp-yellow-on",
+          cx: x + 9,
+          cy: y + 20,
+          r: 6,
+        }),
+      );
     g.appendChild(
       svg("circle", {
         class: green ? "lamp-green-on" : "lamp-green-off",
@@ -1053,7 +1384,11 @@
           y: cfg.sig.ty,
           "text-anchor": cfg.sig.ta,
         },
-        green ? lane.durasi + " dtk" : "Merah",
+        green
+          ? (lane.sisa_detik == null ? lane.durasi : lane.sisa_detik) + " dtk"
+          : yellow
+            ? "Kuning " + (lane.sisa_detik == null ? lane.durasi_kuning : lane.sisa_detik) + " dtk"
+            : "Merah",
       ),
     );
   }
@@ -1441,8 +1776,18 @@
 
   function renderDiagram(d) {
     var box = $("diagram");
-    clear(box);
     var item = currentItem();
+    var reusableCctvWall =
+      state.view === "cctv" && item && item.jalur.length
+        ? box.querySelector(".cctv-wall")
+        : null;
+    if (reusableCctvWall) {
+      Array.prototype.forEach.call(box.children, function (child) {
+        if (child !== reusableCctvWall) box.removeChild(child);
+      });
+    } else {
+      clear(box);
+    }
     var legendEl = $("diagramLegend");
     if (legendEl) {
       if (item && (item.sensor_offline || (item.periode && String(item.periode).toUpperCase().indexOf("FAIL_SAFE") !== -1))) {
@@ -1452,7 +1797,8 @@
       }
     }
     box.classList.toggle("corridor-on", !!(item && item.koridor_hijau));
-    if (item && item.koridor_hijau) box.appendChild(corridorBadge(item));
+    if (item && item.koridor_hijau)
+      appendDiagramStatus(box, corridorBadge(item));
     if (!item || !item.jalur.length) {
       box.appendChild(
         el(
@@ -1467,7 +1813,8 @@
     }
     var cap = d.kapasitas_jalur || 20;
     if (item.data_usang)
-      box.appendChild(
+      appendDiagramStatus(
+        box,
         el(
           "div",
           "banner banner-sensor",
@@ -1742,10 +2089,27 @@
       traffic.fresh = true;
     }
     var data = {};
+    traffic.previousSignals = traffic.previousSignals || {};
     item.jalur.forEach(function (l) {
+      var previous = traffic.previousSignals[l.arah];
+      var green = l.sinyal === "HIJAU" && !item.data_usang;
+      var yellow = l.fase_sinyal === "KUNING";
+      if (previous === "HIJAU" && !green) {
+        l._visual_signal = "KUNING";
+        var visualLane = l;
+        window.setTimeout(function () {
+          if (visualLane) delete visualLane._visual_signal;
+          if (state.data) renderDiagram(state.data);
+        }, 1200);
+      } else if (green) {
+        delete l._visual_signal;
+      }
+      traffic.previousSignals[l.arah] = l.sinyal;
       data[l.arah] = {
         n: l.jumlah_kendaraan,
-        green: l.sinyal === "HIJAU" && !item.data_usang,
+        green: green,
+        yellow: yellow,
+        seconds: l.sisa_detik,
       };
     });
     var on = animEnabled();
@@ -2007,7 +2371,7 @@
   }
 
   function pollDashboard() {
-    return request(API_DASHBOARD)
+    return request(API_REFRESH + "?respect_phase=true", { method: "POST" })
       .then(onData)
       .catch(function (e) {
         setOnline(false, "Server tidak tersambung");
