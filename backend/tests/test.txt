@@ -72,6 +72,15 @@ backend aktif. Selain itu, ditemukan bahwa folder backend/app/static/uploads/ su
 21 gambar JPG, 34 video MP4, dan 5 berkas JSON.
 
 
+Bagian 8: Pemetaan Kondisi Awal Pipeline Vision YOLOv8
+Bedah kode yolo_service.py dan routers/vision.py memperlihatkan bahwa model yolov8n.pt dimuat secara lazy dengan ambang 
+kepercayaan 0,15 dan menyaring empat kelas kendaraan, yaitu car, bus, truck, dan motorcycle. Fungsi prepare_frame diketahui 
+melakukan resize paksa ke ukuran persegi 640x640 piksel tanpa mempertahankan rasio aspek gambar atau video asli. Endpoint 
+/api/vision/detect-video ternyata sudah mendukung unggahan file video dengan sampling tiap 0,5 detik, fallback transcoding 
+FFmpeg H.264, dan penyimpanan berkas JSON timeline_counts per detik. Meskipun begitu, perhitungan kendaraan masih berupa 
+jumlah objek mentah tanpa bobot Satuan Mobil Penumpang (SMP), dan validasi lajur masih terkunci pada empat arah mata angin 
+saja. Di sisi lain, endpoint /detect-intersection serta WebSocket /api/vision/stream belum dihubungkan dengan persistensi 
+database maupun pemanggilan siklus keputusan lampu.
 
 
 
