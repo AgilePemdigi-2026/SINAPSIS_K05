@@ -61,7 +61,15 @@ integrasi frontend/, daftar kontrak pengujian di backend/tests/, serta rangkuman
 Langkah ini menghasilkan peta teknis akurat sebagai acuan utama untuk semua perbaikan berikutnya.
 
 
-
+Bagian 7: Pembacaan Hasil Audit detail.txt pada Infrastruktur dan Path
+File detail.txt yang dibuat Copilot kemudian dibaca menyeluruh guna memahami kondisi teknis aktual workspace SINAPSIS_K05. 
+Hasil audit memastikan bahwa kedua file yolov8n.pt memiliki hash SHA-256 yang identik, tetapi pemuatan default masih 
+menggunakan path relatif sehingga berisiko tidak terbaca saat container Docker berjalan dari direktori /app. Terungkap pula 
+bahwa resolver basis data menambatkan sinapsis.db di root proyek, sedangkan paket ultralytics di requirements.txt masih 
+dikomentari sebagai dependensi opsional. Pada sisi deployment, docker-compose.yml belum menyediakan volume persisten untuk 
+basis data maupun unggahan media, sementara direktori legacy-neric dipastikan hanya arsip lama yang tidak lagi direferensikan 
+backend aktif. Selain itu, ditemukan bahwa folder backend/app/static/uploads/ sudah menumpuk 60 file lokal yang terdiri dari 
+21 gambar JPG, 34 video MP4, dan 5 berkas JSON.
 
 
 
