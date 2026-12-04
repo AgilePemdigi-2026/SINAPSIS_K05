@@ -115,7 +115,15 @@ dibandingkan menjalankan YOLO berulang saat pemutaran video. Bagian yang perlu d
 tersebut ke SensorHub agar keputusan lampu benar-benar berubah dinamis mengikuti video.
 
 
-
+Bagian 12: Perancangan Prompt Pembersihan Total dan Auto-Cleanup Media
+Eksekusi perbaikan pertama difokuskan pada pembersihan total folder uploads/ dan pembangunan mekanisme pembersihan otomatis 
+setiap kali lajur diperbarui. Disusun prompt tiga tahap bagi Copilot Agent yang diawali penghapusan seluruh 60 berkas lama 
+di backend/app/static/uploads/ sambil mempertahankan foldernya tetap ada dan tidak menyentuh folder tes. Prompt juga 
+memerintahkan pengaturan vision_preview = NULL pada tabel jalur di sinapsis.db tanpa mengubah tabel persimpangan maupun akun 
+pengguna. Pada sisi kode, diminta pembuatan fungsi helper pembersihan dengan proteksi anti path traversal yang baru 
+menghapus file lama setelah media baru selesai diproses dan disimpan. Pembersihan dirancang bekerja lintas tipe antara foto, 
+video, dan JSON, sekaligus menghapus otomatis -source.mp4 serta membersihkan media ketika sebuah persimpangan dihapus di 
+admin.py.
 
 
 
