@@ -51,7 +51,14 @@ backend/tests. Pengamatan awal ini menunjukkan perlunya audit codebase menyeluru
 kontrak kode lama tetap aman.   
 
 
-
+Bagian 6: Penyusunan Prompt Audit Teknis untuk Membuat detail.txt
+Untuk mengetahui kegunaan setiap folder, file, fungsi, dan baris kode penting secara akurat, disusun sebuah prompt audit 
+teknis bagi GitHub Copilot Chat mode Agent di VS Code. Prompt tersebut mewajibkan Copilot membaca isi kode sumber yang 
+sebenarnya tanpa menebak serta mengecualikan folder .venv, cache, dan isi berkas biner. Struktur keluaran detail.txt 
+dirancang dalam delapan bagian utama, mencakup inventaris file, konfigurasi deployment, pemetaan file per file di 
+backend/app, hingga pembedahan mendalam alur YOLOv8 ke SNN-LIF. Prompt juga secara khusus meminta pencatatan kontrak 
+integrasi frontend/, daftar kontrak pengujian di backend/tests/, serta rangkuman status perubahan git yang belum di-commit. 
+Langkah ini menghasilkan peta teknis akurat sebagai acuan utama untuk semua perbaikan berikutnya.
 
 
 
