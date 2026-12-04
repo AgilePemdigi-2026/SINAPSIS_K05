@@ -160,6 +160,10 @@ async def ws_live(ws: WebSocket, token: str = "", interval: float = 3.0):
     try:
         while True:
             with SessionLocal() as db:
+                from sqlalchemy import select
+                from app.models import Persimpangan
+                for persimpangan in db.scalars(select(Persimpangan)).all():
+                    svc.tick_live_cycle(db, persimpangan)
                 await ws.send_json(svc.dashboard(db))
             await asyncio.sleep(max(1.0, interval))
     except WebSocketDisconnect:

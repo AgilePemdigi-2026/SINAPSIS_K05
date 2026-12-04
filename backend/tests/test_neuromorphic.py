@@ -52,3 +52,50 @@ def test_input_is_clamped_and_validated():
         assert False, "harus menolak jumlah jalur salah"
     except ValueError:
         pass
+
+
+def test_strict_interlocking_selects_one_of_multiple_critical_lanes():
+    e, p = IntersectionEngine(n_lanes=4), Params()
+    first = e.step([17, 17, 3, 3], hour=10, params=p)
+    assert sum(lane["signal"] == "HIJAU" for lane in first["lanes"]) == 1
+    first_green = next(lane["lane_index"] for lane in first["lanes"] if lane["signal"] == "HIJAU")
+    red_critical = [
+        lane for lane in first["lanes"]
+        if lane["lane_index"] in (0, 1) and lane["signal"] == "MERAH"
+    ]
+    assert red_critical
+    assert "interlocking" in red_critical[0]["reason"].lower()
+
+    second = e.step([17, 17, 3, 3], hour=10, params=p)
+    assert sum(lane["signal"] == "HIJAU" for lane in second["lanes"]) == 1
+    second_green = next(lane["lane_index"] for lane in second["lanes"] if lane["signal"] == "HIJAU")
+    assert second_green != first_green
+
+
+def test_anti_starvation_eventually_grants_waiting_lane():
+    e, p = IntersectionEngine(n_lanes=4), Params(max_red_cycles=2)
+    for _ in range(4):
+        out = e.step([1, 17, 1, 1], hour=10, params=p)
+        if any(
+            lane["lane_index"] == 0
+            and lane["signal"] == "HIJAU"
+            and "anti-starvation" in lane["reason"].lower()
+            for lane in out["lanes"]
+        ):
+            assert sum(lane["signal"] == "HIJAU" for lane in out["lanes"]) == 1
+            return
+    assert False, "lajur menunggu tidak pernah menerima giliran anti-starvation"
+
+
+def test_effective_load_changes_priority_without_changing_vehicle_count():
+    e, p = IntersectionEngine(n_lanes=4), Params()
+    out = e.step(
+        [2, 2, 2, 2],
+        hour=10,
+        params=p,
+        effective_loads=[12.0, 1.0, 1.0, 1.0],
+    )
+    lane0 = out["lanes"][0]
+    assert lane0["vehicle_count"] == 2
+    assert lane0["smp_load"] == 12.0
+    assert lane0["priority_rank"] == 1

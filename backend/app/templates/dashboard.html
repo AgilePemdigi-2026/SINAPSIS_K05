@@ -409,9 +409,9 @@
           otomatis</label
         >
         <select id="autoInterval" aria-label="Interval pembaruan otomatis">
-          <option value="3000">3 detik</option>
-          <option value="5000" selected>5 detik</option>
-          <option value="10000">10 detik</option>
+          <option value="11000">11 detik</option>
+          <option value="12000" selected>12 detik</option>
+          <option value="15000">15 detik</option>
         </select>
         <span id="modeLabel" class="mode">Mode: otomatis</span>
         <button id="btnRefresh" class="btn" type="button">Refresh Data</button>
@@ -468,6 +468,7 @@
             hijau dilepas satu per satu, lengan merah menunggu. Lampu menyala
             sesuai keputusan terakhir mesin LIF.
           </p>
+          <section id="aiDecisionPanel" class="ai-decision-panel" aria-live="polite"></section>
           <div id="metrics" class="metrics"></div>
         </section>
 

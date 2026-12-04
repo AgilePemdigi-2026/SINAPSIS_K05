@@ -1,5 +1,8 @@
 """Fitur Kelola Sistem (skenario BDD 'System and Parameter Configuration')."""
 
+from app.core.database import SessionLocal
+from app.models import Persimpangan
+
 
 def test_add_intersection_success(client, admin):
     r = client.post("/api/admin/intersections", headers=admin,
@@ -57,3 +60,38 @@ def test_simulation_does_not_touch_operational_tables(client, admin):
     assert body["siklus_sensor_offline"] == 5 and len(body["total_spike_per_jalur"]) == 4
     assert client.get("/api/monitoring/history/1", headers=admin).json()["deteksi"] == []
     assert client.post("/api/admin/simulations", headers=admin, json={"profil": "XYZ"}).status_code == 422
+
+
+def test_delete_intersection_cleans_prefixed_and_preview_uploads(
+    client,
+    admin,
+    monkeypatch,
+    tmp_path,
+):
+    upload_dir = tmp_path / "uploads"
+    upload_dir.mkdir()
+    monkeypatch.setenv("VISION_UPLOAD_DIR", str(upload_dir))
+    for name in (
+        "1-Utara-snapshot.jpg",
+        "1-Utara-video-source.mp4",
+        "1-Utara-video-annotated.mp4",
+        "1-Utara-video-annotated.json",
+        "Utara-registration.mp4",
+        "Utara-registration.json",
+        "2-Utara-other-intersection.jpg",
+    ):
+        (upload_dir / name).write_bytes(b"media")
+    with SessionLocal() as db:
+        intersection = db.get(Persimpangan, 1)
+        next(lane for lane in intersection.jalur if lane.arah == "Utara").vision_preview = (
+            "/static/uploads/Utara-registration.mp4"
+        )
+        db.commit()
+
+    response = client.delete("/api/admin/intersections/1", headers=admin)
+
+    assert response.status_code == 200
+    assert not list(upload_dir.glob("1-*"))
+    assert not (upload_dir / "Utara-registration.mp4").exists()
+    assert not (upload_dir / "Utara-registration.json").exists()
+    assert (upload_dir / "2-Utara-other-intersection.jpg").exists()

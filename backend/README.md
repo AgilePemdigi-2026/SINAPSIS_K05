@@ -123,6 +123,8 @@ Dokumentasi interaktif lengkap: `http://127.0.0.1:8000/docs`.
 - `OfflineSensorSource` mensimulasikan kamera mati untuk skenario Sensor Offline.
 - `VideoSensorSource` (opsional) menghitung kendaraan dari video dengan YOLOv8; aktifkan dengan memasang `ultralytics` dan `opencv-python-headless`. Belum diuji karena video belum tersedia.
 
+Video unggahan Vision ditulis dengan codec OpenCV `avc1`. Jika encoder tersebut tidak tersedia, backend membuat MP4 intermediate lalu mengonversinya ke H.264 (`libx264`, `yuv420p`) memakai executable `ffmpeg`. Dockerfile memasang FFmpeg; untuk menjalankan backend lokal, pasang FFmpeg dan pastikan tersedia di `PATH` bila fallback diperlukan.
+
 ## Pengujian
 
 ```bash

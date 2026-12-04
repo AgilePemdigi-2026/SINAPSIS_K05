@@ -211,7 +211,7 @@
     this.nextId = 1;
     this.lanes = {};
     this.cars = [];
-    this.arms.forEach(function (a) { self.lanes[a] = { name: a, q: [], target: 0, green: false, timer: 0, spawnT: 0, excessT: 0 }; });
+    this.arms.forEach(function (a) { self.lanes[a] = { name: a, q: [], target: 0, green: false, yellow: false, countdown: 0, timer: 0, spawnT: 0, excessT: 0 }; });
   }
 
   Sim.prototype.rand = function () {  // LCG deterministik
@@ -262,6 +262,8 @@
       var lane = self.lanes[a], d = data && data[a];
       lane.target = d ? clamp(Math.round(d.n || 0), 0, MAX_SHOWN) : 0;
       lane.green = !!(d && d.green);
+      lane.yellow = !!(d && d.yellow);
+      lane.countdown = d && d.seconds != null ? Math.max(0, Math.round(d.seconds)) : 0;
     });
     if (instant) this.snap();
   };
@@ -296,7 +298,7 @@
       lane.timer += dt; lane.spawnT += dt;
       var need = lane.target - lane.q.length;
 
-      if (need > 0 && lane.spawnT >= SPAWN_GAP) {          // kendaraan baru datang dari tepi
+      if (need > 0 && !lane.yellow && lane.spawnT >= SPAWN_GAP) { // kendaraan baru datang dari tepi; kuning menghentikan kedatangan
         lane.spawnT = 0;
         var tail = self.slot(lane, lane.q.length);
         lane.q.push(self.newCar(lane, self.geo[a].L + 14, tail.lat));

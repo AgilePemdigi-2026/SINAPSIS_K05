@@ -20,6 +20,7 @@ from app.services.arms import MAX_ARMS, MIN_ARMS, NUMBERED_FROM, arm_type, effec
 from app.services.neuromorphic import Params
 from app.services.sensor_source import SyntheticSensorSource
 from app.services.simulation_service import run_network_simulation, run_simulation
+from app.services.yolo_service import cleanup_intersection_uploads
 from app.core.timeutil import utcnow
 from app.routers.vision import decode_frame, get_yolo_service
 
@@ -104,15 +105,30 @@ def list_intersections(db: Session = Depends(get_db), _=Depends(_admin)):
 def _purge_intersection(db: Session, p: Persimpangan) -> None:
     """Hapus persimpangan beserta seluruh data turunannya (jalur, deteksi, log neuron, keputusan, rute, alert)."""
     ids = [j.id_jalur for j in p.jalur]
+    preview_urls = [j.vision_preview for j in p.jalur]
+    intersection_id = p.id_persimpangan
     if ids:
         for model in (Deteksi, AktivitasNeuron, KeputusanSinyal, DetailRute):
             db.execute(delete(model).where(model.id_jalur.in_(ids)))
     db.execute(delete(NotifikasiAlert).where(NotifikasiAlert.id_persimpangan == p.id_persimpangan))
-    pid = p.id_persimpangan
     db.delete(p)
-    for store in (svc.hub.sources, svc.hub.engines, svc.hub.history, svc.hub.last_ts, svc.hub.last_result):
-        store.pop(pid, None)
-    svc.hub.offline.discard(pid)
+    cleanup_intersection_uploads(intersection_id, preview_urls)
+    for store in (
+        svc.hub.sources,
+        svc.hub.engines,
+        svc.hub.history,
+        svc.hub.last_ts,
+        svc.hub.last_result,
+        svc.hub.last_detection,
+        svc.hub.vision_counts,
+        svc.hub.vision_smp,
+        svc.hub.vision_sources,
+        svc.hub.video_timeline_cache,
+        svc.hub.video_cursors,
+        svc.hub.video_time,
+    ):
+        store.pop(intersection_id, None)
+    svc.hub.offline.discard(intersection_id)
 
 
 @router.delete("/intersections/{id_persimpangan}")

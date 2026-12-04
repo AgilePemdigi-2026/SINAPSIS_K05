@@ -27,6 +27,8 @@ from app.services import monitoring_service as monitoring
 from app.services.yolo_service import (
     LANE_NAMES,
     YoloVehicleService,
+    cleanup_lane_uploads,
+    cleanup_upload_files,
     process_annotated_video,
     save_annotated_snapshot,
 )
@@ -34,6 +36,8 @@ from app.services.yolo_service import (
 
 router = APIRouter(prefix="/api/vision", tags=["Computer Vision"])
 logger = logging.getLogger(__name__)
+MAX_VIDEO_UPLOAD_BYTES = 40 * 1024 * 1024
+VIDEO_UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
 
 
 @lru_cache(maxsize=1)
@@ -61,13 +65,42 @@ def decode_frame(data: bytes) -> np.ndarray:
 
 def validate_lane(lane: str) -> str:
     """Validate and return a configured intersection lane name."""
-    if lane not in LANE_NAMES:
-        allowed_lanes = ", ".join(LANE_NAMES)
+    numbered_lanes = {f"Lengan {i}" for i in range(1, 9)}
+    if lane not in set(LANE_NAMES) | numbered_lanes:
+        allowed_lanes = ", ".join(tuple(LANE_NAMES) + tuple(f"Lengan {i}" for i in range(1, 9)))
         raise HTTPException(
             status_code=400,
             detail=f"Lajur tidak dikenal: {lane}. Gunakan: {allowed_lanes}.",
         )
     return lane
+
+
+async def read_video_upload(
+    video: UploadFile,
+    max_bytes: int | None = None,
+) -> bytes:
+    """Read an upload incrementally and reject videos larger than the limit."""
+    size_limit = MAX_VIDEO_UPLOAD_BYTES if max_bytes is None else max_bytes
+    content = bytearray()
+    try:
+        if size_limit < 0:
+            raise ValueError("max_bytes harus nol atau lebih besar.")
+        while True:
+            remaining_bytes = size_limit - len(content)
+            chunk = await video.read(
+                min(VIDEO_UPLOAD_READ_CHUNK_BYTES, remaining_bytes + 1)
+            )
+            if not chunk:
+                break
+            if len(content) + len(chunk) > size_limit:
+                raise HTTPException(
+                    status_code=413,
+                    detail="Ukuran video maksimal 40 MB.",
+                )
+            content.extend(chunk)
+        return bytes(content)
+    finally:
+        await video.close()
 
 
 @router.post("/detect")
@@ -80,6 +113,24 @@ async def detect_frame(
     """Detect vehicles from one uploaded JPEG/PNG frame."""
     if frame.content_type and not frame.content_type.startswith("image/"):
         raise HTTPException(status_code=415, detail="Gunakan content-type gambar.")
+    intersection = None
+    selected_lane_row = None
+    previous_preview = None
+    if id_persimpangan is not None:
+        if lane is None:
+            raise HTTPException(status_code=400, detail="lane wajib diisi saat menyimpan deteksi.")
+        selected_lane = validate_lane(lane)
+        intersection = db.get(Persimpangan, id_persimpangan)
+        if intersection is None:
+            raise HTTPException(status_code=404, detail="Persimpangan tidak ditemukan.")
+        selected_lane_row = next(
+            (item for item in intersection.jalur if item.arah == selected_lane),
+            None,
+        )
+        if selected_lane_row is None:
+            raise HTTPException(status_code=400, detail="Lajur tidak ditemukan pada persimpangan.")
+        previous_preview = selected_lane_row.vision_preview
+
     try:
         if lane is None:
             service = get_yolo_service()
@@ -104,12 +155,7 @@ async def detect_frame(
         frame_array = decode_frame(await frame.read())
         result = service.detect(frame_array)
         cycle = None
-        if id_persimpangan is not None:
-            if lane is None:
-                raise HTTPException(status_code=400, detail="lane wajib diisi saat menyimpan deteksi.")
-            intersection = db.get(Persimpangan, id_persimpangan)
-            if intersection is None:
-                raise HTTPException(status_code=404, detail="Persimpangan tidak ditemukan.")
+        if intersection is not None:
             cycle = monitoring.record_vision_detection(
                 db,
                 intersection,
@@ -122,7 +168,29 @@ async def detect_frame(
             import cv2
             encoded, annotated = cv2.imencode(".jpg", service.draw_detections(frame_array, result))
             if encoded:
-                result["annotated_image"] = "data:image/jpeg;base64," + base64.b64encode(annotated.tobytes()).decode("ascii")
+                image_bytes = annotated.tobytes()
+                data_url = "data:image/jpeg;base64," + base64.b64encode(image_bytes).decode("ascii")
+                result["annotated_image"] = data_url
+                if id_persimpangan is not None:
+                    snapshot_reference = save_annotated_snapshot(
+                        image_bytes,
+                        lane=lane,
+                        intersection_id=id_persimpangan,
+                    )
+                    if snapshot_reference is not None and selected_lane_row is not None:
+                        try:
+                            selected_lane_row.vision_preview = snapshot_reference
+                            db.commit()
+                        except Exception:
+                            db.rollback()
+                            cleanup_upload_files([snapshot_reference])
+                            raise
+                        cleanup_lane_uploads(
+                            id_persimpangan,
+                            lane,
+                            keep_paths=[snapshot_reference],
+                            preview_url=previous_preview,
+                        )
         except ImportError:  # pragma: no cover - optional vision dependency
             pass
         if cycle is not None:
@@ -155,6 +223,24 @@ async def detect_image(
     """Detect vehicles and return the uploaded frame with annotated boxes."""
     if frame.content_type and not frame.content_type.startswith("image/"):
         raise HTTPException(status_code=415, detail="Gunakan content-type gambar.")
+
+    intersection = None
+    selected_lane_row = None
+    previous_preview = None
+    if id_persimpangan is not None:
+        if lane is None:
+            raise HTTPException(status_code=400, detail="lane wajib diisi saat menyimpan snapshot.")
+        selected_lane = validate_lane(lane)
+        intersection = db.get(Persimpangan, id_persimpangan)
+        if intersection is None:
+            raise HTTPException(status_code=404, detail="Persimpangan tidak ditemukan.")
+        selected_lane_row = next(
+            (item for item in intersection.jalur if item.arah == selected_lane),
+            None,
+        )
+        if selected_lane_row is None:
+            raise HTTPException(status_code=400, detail="Lajur tidak ditemukan pada persimpangan.")
+        previous_preview = selected_lane_row.vision_preview
 
     try:
         if lane is None:
@@ -192,31 +278,39 @@ async def detect_image(
             )
         image_bytes = encoded_image.tobytes()
         data_url = "data:image/jpeg;base64," + base64.b64encode(image_bytes).decode("ascii")
-        snapshot_reference = save_annotated_snapshot(
-            image_bytes,
-            lane=lane,
-            intersection_id=id_persimpangan,
-        )
-        if id_persimpangan is not None:
-            if lane is None:
-                raise HTTPException(status_code=400, detail="lane wajib diisi saat menyimpan snapshot.")
-            intersection = db.get(Persimpangan, id_persimpangan)
-            if intersection is None:
-                raise HTTPException(status_code=404, detail="Persimpangan tidak ditemukan.")
-            monitoring.record_vision_detection(
-                db,
-                intersection,
-                lane,
-                result["total"],
-                detection_result=result,
+        snapshot_reference = (
+            save_annotated_snapshot(
+                image_bytes,
+                lane=lane,
+                intersection_id=id_persimpangan,
             )
-            selected_lane = next((item for item in intersection.jalur if item.arah == lane), None)
-            if selected_lane is None:
-                raise HTTPException(status_code=400, detail="Lajur tidak ditemukan pada persimpangan.")
-            # Pertahankan preview Base64 di database agar preview tetap tersedia
-            # meskipun URL disk tidak dapat dilayani atau file dibersihkan server.
-            selected_lane.vision_preview = data_url
-            db.commit()
+            if id_persimpangan is not None
+            else None
+        )
+        if intersection is not None and selected_lane_row is not None:
+            try:
+                monitoring.record_vision_detection(
+                    db,
+                    intersection,
+                    lane,
+                    result["total"],
+                    detection_result=result,
+                )
+                # Inline preview remains available even when disk storage is unavailable.
+                selected_lane_row.vision_preview = data_url
+                db.commit()
+            except Exception:
+                db.rollback()
+                if snapshot_reference is not None:
+                    cleanup_upload_files([snapshot_reference])
+                raise
+            if snapshot_reference is not None:
+                cleanup_lane_uploads(
+                    id_persimpangan,
+                    lane,
+                    keep_paths=[snapshot_reference],
+                    preview_url=previous_preview,
+                )
     except HTTPException:
         raise
     except ImportError as error:  # pragma: no cover - depends on environment
@@ -238,7 +332,7 @@ async def detect_image(
             detail="Gagal memproses gambar pada server. Silakan coba lagi.",
         ) from error
 
-    if snapshot_reference is None:
+    if snapshot_reference is None and id_persimpangan is not None:
         return {
             "fallback": "base64",
             "annotated_image": data_url,
@@ -277,7 +371,29 @@ async def detect_video(
             detail="Format video harus MP4, AVI, atau MOV.",
         )
 
+    intersection = None
+    selected_lane_row = None
+    previous_preview = None
+    if id_persimpangan is not None:
+        intersection = db.get(Persimpangan, id_persimpangan)
+        if intersection is None:
+            raise HTTPException(
+                status_code=404,
+                detail="Persimpangan tidak ditemukan.",
+            )
+        selected_lane_row = next(
+            (item for item in intersection.jalur if item.arah == selected_lane),
+            None,
+        )
+        if selected_lane_row is None:
+            raise HTTPException(
+                status_code=400,
+                detail="Lajur tidak ditemukan pada persimpangan.",
+            )
+        previous_preview = selected_lane_row.vision_preview
+
     try:
+        video_bytes = await read_video_upload(video)
         base_service = get_yolo_service()
 
         def custom_lane_mapper(
@@ -294,7 +410,6 @@ async def detect_video(
             lane_mapper=custom_lane_mapper,
             fixed_lane=selected_lane,
         )
-        video_bytes = await video.read()
         result = process_annotated_video(
             video_bytes,
             filename,
@@ -305,42 +420,60 @@ async def detect_video(
 
         counts = {
             lane_name: result["counts"].get(lane_name, 0)
-            for lane_name in LANE_NAMES
+            for lane_name in tuple(LANE_NAMES) + tuple(
+                f"Lengan {i}" for i in range(1, 9)
+            )
+            if lane_name in result["counts"]
         }
 
-        if id_persimpangan is not None:
-            intersection = db.get(Persimpangan, id_persimpangan)
-            if intersection is None:
-                raise HTTPException(
-                    status_code=404,
-                    detail="Persimpangan tidak ditemukan.",
+        if intersection is not None and selected_lane_row is not None:
+            try:
+                monitoring.record_vision_detection(
+                    db,
+                    intersection,
+                    selected_lane,
+                    result["peak"],
+                    detection_result={
+                        "total": result["total"],
+                        "counts": result["counts"],
+                        "detections": result["detections"],
+                        "smp": sum(
+                            float(detection.get("smp", 0.0))
+                            for detection in result["detections"]
+                        ),
+                        "class_counts": {
+                            class_name: sum(
+                                1
+                                for detection in result["detections"]
+                                if detection.get("class_name") == class_name
+                            )
+                            for class_name in (
+                                "car",
+                                "bus",
+                                "truck",
+                                "motorcycle",
+                            )
+                        },
+                    },
                 )
-            monitoring.record_vision_detection(
-                db,
-                intersection,
+                selected_lane_row.vision_preview = result["video_url"]
+                db.commit()
+            except Exception:
+                db.rollback()
+                cleanup_upload_files([
+                    result["video_path"],
+                    result["timeline_url"],
+                ])
+                raise
+            cleanup_lane_uploads(
+                id_persimpangan,
                 selected_lane,
-                result["peak"],
-                detection_result={
-                    "total": result["total"],
-                    "counts": result["counts"],
-                    "detections": result["detections"],
-                },
+                keep_paths=[
+                    result["video_path"],
+                    result["timeline_url"],
+                ],
+                preview_url=previous_preview,
             )
-            selected_lane_row = next(
-                (
-                    item
-                    for item in intersection.jalur
-                    if item.arah == selected_lane
-                ),
-                None,
-            )
-            if selected_lane_row is None:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Lajur tidak ditemukan pada persimpangan.",
-                )
-            selected_lane_row.vision_preview = result["video_url"]
-            db.commit()
     except HTTPException:
         raise
     except ImportError as error:
@@ -369,8 +502,13 @@ async def detect_video(
         "peak": result["peak"],
         "frames_processed": result["frames_processed"],
         "sampled_frames": result["sampled_frames"],
+        "duration_seconds": result["duration_seconds"],
+        "max_duration_seconds": result["max_duration_seconds"],
+        "trimmed": result["trimmed"],
         "video_url": result["video_url"],
         "video_path": result["video_path"],
+        "timeline_counts": result["timeline_counts"],
+        "timeline_url": result["timeline_url"],
         "fallback": result["fallback"],
         "detections": result["detections"],
     }

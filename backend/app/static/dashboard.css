@@ -400,6 +400,39 @@ select {
   fill: #3fb950;
   opacity: 0.28;
 }
+.lamp-glow-yellow {
+  fill: #facc15;
+  opacity: 0.36;
+}
+.lamp-yellow-on {
+  fill: #facc15;
+}
+
+.ai-decision-panel {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 12px;
+}
+.ai-decision-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.ai-decision-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.ai-decision-table th,
+.ai-decision-table td {
+  padding: 5px 6px;
+  border-top: 1px solid var(--line);
+  text-align: left;
+}
 .sig-text {
   font-size: 12px;
   font-weight: 700;
@@ -644,33 +677,45 @@ select {
 }
 .cctv-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
+  align-items: center;
   width: 100%;
+  height: auto;
 }
 .cctv-snapshot {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
   margin: 0;
   min-width: 0;
-  background: #fff;
+  background-color: #000;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 8px;
   overflow: hidden;
 }
-.cctv-snapshot img {
-  display: block;
+.cctv-snapshot img,
+.cctv-snapshot video {
   width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  margin: auto;
+  background-color: #000;
 }
 .cctv-snapshot figcaption {
+  position: absolute;
+  z-index: 10;
+  right: 0;
+  bottom: 0;
+  left: 0;
   padding: 4px 6px;
   color: var(--muted);
   font-size: 11px;
-}
-@media (max-width: 720px) {
-  .cctv-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* tabel */
@@ -1388,29 +1433,44 @@ td.mono {
 }
 .cctv-wall {
   display: grid;
-  grid-template-columns: repeat(var(--cols, 2), 1fr);
-  gap: 3px;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: center;
+  height: auto;
   background: #0b0e14;
   padding: 3px;
 }
 .cctv-tile {
-  margin: 0;
-  background: #000;
-}
-.cctv-screen {
-  position: relative;
-  aspect-ratio: 16 / 9;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: repeating-linear-gradient(0deg, #141922, #141922 3px, #10141c 3px, #10141c 6px);
+  position: relative;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  min-width: 0;
+  margin: 0;
+  background-color: #000;
+  border-radius: 8px;
   overflow: hidden;
 }
-.cctv-screen img {
+.cctv-screen {
+  position: relative;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #000;
+}
+.cctv-screen img,
+.cctv-screen video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain !important;
   display: block;
+  margin: auto;
+  background-color: #000;
 }
 .cctv-noimg {
   color: #6c768a;
@@ -1426,6 +1486,7 @@ td.mono {
   border-radius: 3px;
   color: #fff;
   background: rgba(0, 0, 0, 0.6);
+  z-index: 10;
 }
 .cctv-cam {
   left: 6px;
@@ -1438,15 +1499,4 @@ td.mono {
 }
 .cctv-sig.stop {
   background: #c0392b;
-}
-.cctv-tile figcaption {
-  color: #d5dbe8;
-  font-size: 12px;
-  padding: 5px 8px;
-  background: #151a24;
-}
-@media (max-width: 560px) {
-  .cctv-wall {
-    grid-template-columns: 1fr;
-  }
 }
