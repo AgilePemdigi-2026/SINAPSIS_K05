@@ -186,7 +186,13 @@ Respons JSON tetap mempertahankan seluruh field lama sembari menambahkan duratio
 trimmed.
 
 
-
+Bagian 19: Validasi Frontend 40 MB, Loop Video CCTV, dan Pengujian
+Di sisi antarmuka, admin_intersections.js diperbarui dengan validasi ukuran file 40 MB sebelum upload dimulai serta 
+notifikasi informasi apabila video otomatis dipotong menjadi 60 detik. Pada dashboard.js, elemen pemutar video di Mode CCTV 
+dipastikan menggunakan atribut loop agar rekaman berdurasi maksimal 60 detik berputar terus-menerus secara mulus. Cakupan 
+pengujian di test_vision.py diperluas mencakup pemotongan durasi pada batas yang dikontrol, penolakan HTTP 413 yang menjaga 
+file lama tetap utuh, serta keberadaan field metadata durasi. Seluruh suite pengujian lulus dan dokumentasi detail.txt 
+kembali disinkronkan. Pengujian langsung dilakukan dan seluruh fitur pembatasan video dikonfirmasi bekerja dengan baik.
 
 
 
