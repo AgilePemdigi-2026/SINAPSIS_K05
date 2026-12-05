@@ -175,7 +175,15 @@ server lokal dan hasilnya dikonfirmasi sudah sepenuhnya sesuai keinginan. Kualit
 YOLOv8 kini kembali proporsional tanpa distorsi.
 
 
-
+Bagian 18: Perancangan Prompt Batas Durasi Video 60 Detik dan Ukuran 40 MB
+Perbaikan ketiga pada modul vision berfokus menerapkan pemotongan otomatis durasi video maksimal 60 detik serta batas 
+maksimal ukuran file video sebesar 40 MB. Disusun prompt empat tahap bagi Copilot Agent dengan mendefinisikan konstanta 
+MAX_VIDEO_UPLOAD_BYTES sebesar 40 MB di sisi backend. Endpoint POST /api/vision/detect-video di routers/vision.py diatur 
+agar membaca stream unggahan per chunk 1 MB dan langsung menolak dengan HTTP 413 tanpa menghapus media lama apabila ukuran 
+melewati batas. Pada yolo_service.py, process_annotated_video diberi parameter max_duration_seconds = 60.0 agar menghentikan 
+pemrosesan tepat di batas frame maksimal dan menghitung timeline_counts, peak, serta average hanya dari segmen terpotong. 
+Respons JSON tetap mempertahankan seluruh field lama sembari menambahkan duration_seconds, max_duration_seconds, dan boolean 
+trimmed.
 
 
 
