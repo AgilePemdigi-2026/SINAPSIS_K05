@@ -136,6 +136,14 @@ pembersihan sehingga penghapusan persimpangan otomatis menghapus seluruh media t
 pengamanan agar kegagalan pembuatan video anotasi mengembalikan pesan error alih-alih URL ke berkas sumber yang sudah 
 dihapus.
 
+Bagian 14: Verifikasi Otomatis dan Pengujian Manual Manajemen Penyimpanan
+Pengujian otomatis ditambahkan pada test_vision.py dan test_admin.py untuk memverifikasi penggantian media lintas tipe, 
+proteksi saat inferensi gagal, penghapusan video sumber, pencegahan path traversal, serta penghapusan persimpangan. Eksekusi 
+pytest pada empat suite terkait mencatat seluruh 58 tes lulus tanpa regresi. Selanjutnya disusun panduan uji manual enam 
+tahap di browser dan VS Code Explorer guna memeriksa kondisi bersih, timpa foto, ganti foto ke video, ganti video ke foto, 
+isolasi antar-lajur, dan penolakan file tidak valid. Pengujian manual langsung dilakukan pada server lokal dan hasilnya 
+dikonfirmasi berjalan lancar sesuai ekspektasi. Masalah penumpukan media dan sisa file mentah di direktori uploads/ pun 
+selesai ditangani.
 
 
 
