@@ -155,7 +155,14 @@ cv2.VideoWriter seluruhnya diarahkan memakai dimensi aktual hasil preprocessing 
 dashboard diminta diperiksa agar media 16:9 tampil proporsional dengan object-fit: contain.
 
 
-
+Bagian 16: Eksekusi Perbaikan Rasio Aspek dan Penyesuaian Tampilan
+Copilot Agent memperbarui yolo_service.py sehingga frame beresolusi besar diperkecil secara proporsional maksimal 960 piksel 
+dengan dimensi genap dan tanpa upscale. Pemetaan lajur, penggambaran anotasi bounding box, serta penulisan video keluaran 
+seluruhnya mengikuti dimensi aktual sehingga input 16:9 menghasilkan output 16:9 yang utuh. Pada sisi frontend, admin.css 
+disesuaikan memakai rasio 16:9 dan object-fit: contain sejalan dengan aturan dinding CCTV pada dashboard.css. Unit test di 
+test_vision.py dan test_cctv_view.py diperbarui untuk memverifikasi downscale 16:9, frame kecil, dimensi ganjil, dimensi 
+video anotasi, serta preview admin. Verifikasi akhir pada tiga suite pengujian mencatat 56 tes lulus dan detail.txt ikut 
+diperbarui.
 
 
 
