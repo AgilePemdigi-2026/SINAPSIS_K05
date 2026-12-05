@@ -145,7 +145,14 @@ isolasi antar-lajur, dan penolakan file tidak valid. Pengujian manual langsung d
 dikonfirmasi berjalan lancar sesuai ekspektasi. Masalah penumpukan media dan sisa file mentah di direktori uploads/ pun 
 selesai ditangani.
 
-
+Bagian 15: Perancangan Prompt Perbaikan Rasio Aspek 16:9
+Perbaikan kedua diarahkan untuk mengembalikan rasio aspek asli gambar dan video agar media 16:9 tidak lagi dipaksa ke 
+persegi 640x640. Disusun prompt tiga tahap untuk Copilot Agent agar mengganti logika prepare_frame di yolo_service.py 
+menjadi downscale proporsional dengan batas sisi terpanjang 960 piksel tanpa memperbesar media berukuran kecil. Prompt juga 
+mewajibkan dimensi lebar dan tinggi hasil preprocessing selalu berupa bilangan genap minimal 2 agar proses encoding FFmpeg 
+H.264 (libx264 dan yuv420p) tidak pernah gagal. Fungsi detect, quadrant_lane, draw_detections, dan inisialisasi 
+cv2.VideoWriter seluruhnya diarahkan memakai dimensi aktual hasil preprocessing tersebut. Selain itu, CSS tampilan admin dan 
+dashboard diminta diperiksa agar media 16:9 tampil proporsional dengan object-fit: contain.
 
 
 
