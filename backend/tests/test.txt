@@ -196,7 +196,16 @@ kembali disinkronkan. Pengujian langsung dilakukan dan seluruh fitur pembatasan 
 
 
 
-
+Bagian 20: Bedah Mendalam Cara Kerja Otak Keputusan Lampu Hijau dan Merah
+Setelah seluruh pemrosesan foto dan video stabil, fokus berlanjut pada penjelasan rinci mengenai cara otak SINAPSIS 
+menentukan lajur lampu hijau dan merah. Dipaparkan perbandingan antara rancangan konseptual pada laporan dan draf jurnal 
+dengan rumus aktual yang sedang berjalan di neuromorphic.py dan ml/predictor.py. Pada implementasi aktual, setiap lajur 
+memiliki neuron LIF yang menghitung potensial membran dari kepadatan saat ini, memori siklus sebelumnya, kebocoran alami, 
+masa refraktori tiga siklus, serta sinyal eksitasi-inhibisi antar-lajur dengan ambang adaptif berdasarkan periode jam. Nilai 
+tersebut dipadukan bersama tren delapan siklus, rata-rata historis, dan prediksi ensemble GBM+SNN menjadi skor prioritas 
+gabungan sehingga penentuan lampu hijau tidak sekadar memilih angka kendaraan terbanyak. Hirarki keputusan meletakkan 
+koridor darurat Dijkstra di posisi teratas, diikuti kondisi kritis dan pemenang skor normal, serta mode fail-safe bila 
+sensor terganggu.
 
 
 
