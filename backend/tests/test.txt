@@ -165,6 +165,14 @@ video anotasi, serta preview admin. Verifikasi akhir pada tiga suite pengujian m
 diperbarui.
 
 
+Bagian 17: Uji Manual Kualitas Visual 16:9 dan Pemantauan SQLite
+Sesudah implementasi selesai, disiapkan empat poin pengujian manual untuk memverifikasi resolusi file .jpg dan *-
+annotated.mp4 yang dihasilkan di folder uploads/. Pemeriksaan mencakup skala 960x540 pada media 16:9, ketepatan menempelnya 
+kotak hijau YOLO pada kendaraan, tampilan utuh media non-16:9, serta tidak terganggunya fitur pembersihan file lama. 
+Disertakan pula catatan pemantauan terhadap potensi error penguncian SQLite saat upload video bersamaan dengan polling 
+dashboard karena Copilot sempat menjumpai error SQLite sesaat pada percobaan pertama. Pengujian langsung dijalankan pada 
+server lokal dan hasilnya dikonfirmasi sudah sepenuhnya sesuai keinginan. Kualitas visual gambar dan video hasil deteksi 
+YOLOv8 kini kembali proporsional tanpa distorsi.
 
 
 
