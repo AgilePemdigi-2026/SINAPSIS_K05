@@ -167,8 +167,8 @@ Dibuat otomatis saat server pertama kali berjalan. **Hanya untuk pengembangan da
 
 | Username | Password | Peran |
 |---|---|---|
-| `admin_sinapsis` | `adminSecure2026` | Administrator |
-| `petugas_lalin01` | `petugasPass123` | Petugas Lalu Lintas |
+| `admin*****` | `admin*****` | Administrator |
+| `petugas*****` | `petugas****` | Petugas Lalu Lintas |
 
 Untuk memakai `/docs`: jalankan `POST /api/auth/login`, salin `access_token`, klik **Authorize**, lalu tempel.
 
