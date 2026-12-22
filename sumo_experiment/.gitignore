@@ -1,0 +1,7 @@
+# hasil SUMO: file mentah dan analisis ikut dikomit
+results/sumo_files/
+results_fake/
+results_pilot*/
+__pycache__/
+*.pyc
+.pytest_cache/

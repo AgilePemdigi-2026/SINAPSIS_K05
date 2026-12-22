@@ -1,0 +1,277 @@
+{
+  "dibuat": "2026-12-22T15:04:52",
+  "backend": "sumo",
+  "sumo_version": "SUMO 1.29.0",
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+  ],
+  "warmup_s": 600,
+  "measure_s": 3600,
+  "drain_cap_s": 1800,
+  "step_length_s": 1.0,
+  "yellow_s": 3,
+  "allred_s": 2,
+  "fixed_green_s": 30,
+  "failsafe_green_s": 10,
+  "arm_length_m": 500.0,
+  "vtype_prob": {
+    "car": 0.6,
+    "motorcycle": 0.3,
+    "bus": 0.03,
+    "truck": 0.07
+  },
+  "smp": {
+    "car": 1.0,
+    "bus": 2.0,
+    "truck": 2.5,
+    "motorcycle": 0.4
+  },
+  "scenarios": {
+    "S1": {
+      "name": "Normal (Off-Peak)",
+      "hour": 10,
+      "demand": {
+        "N": 280,
+        "S": 240,
+        "E": 140,
+        "W": 100
+      },
+      "offline": []
+    },
+    "S2": {
+      "name": "Malam (Night)",
+      "hour": 4,
+      "demand": {
+        "N": 60,
+        "S": 50,
+        "E": 30,
+        "W": 20
+      },
+      "offline": []
+    },
+    "S3": {
+      "name": "Jam Sibuk (Rush Hour)",
+      "hour": 20,
+      "demand": {
+        "N": 360,
+        "S": 320,
+        "E": 220,
+        "W": 160
+      },
+      "offline": []
+    },
+    "S4": {
+      "name": "Gangguan Sensor (Fail-Safe)",
+      "hour": 10,
+      "demand": {
+        "N": 280,
+        "S": 240,
+        "E": 140,
+        "W": 100
+      },
+      "offline": [
+        [
+          600,
+          1200
+        ],
+        [
+          2400,
+          2700
+        ]
+      ]
+    }
+  },
+  "controller_info": {
+    "S1/A": {
+      "fixed_green_s": 30
+    },
+    "S1/B": {
+      "adaptive": false,
+      "hour": 10,
+      "threshold_used": 0.76,
+      "period": "JAM NORMAL",
+      "spike_threshold_base": 0.76,
+      "min_green": 10,
+      "max_green": 60,
+      "amber": 3,
+      "max_red_cycles": 4,
+      "ALPHA": 0.7,
+      "BETA": 0.3,
+      "LEAK": 0.08,
+      "REFRACTORY": 3,
+      "MAX_VEHICLES": 20,
+      "EMERGENCY_RATIO(critical)": 0.85,
+      "RUSH_FACTOR": 0.58,
+      "NIGHT_FACTOR": 1.31,
+      "prediction": "tidak dipakai di SUMO"
+    },
+    "S1/C": {
+      "adaptive": true,
+      "hour": 10,
+      "threshold_used": 0.76,
+      "period": "JAM NORMAL",
+      "spike_threshold_base": 0.76,
+      "min_green": 10,
+      "max_green": 60,
+      "amber": 3,
+      "max_red_cycles": 4,
+      "ALPHA": 0.7,
+      "BETA": 0.3,
+      "LEAK": 0.08,
+      "REFRACTORY": 3,
+      "MAX_VEHICLES": 20,
+      "EMERGENCY_RATIO(critical)": 0.85,
+      "RUSH_FACTOR": 0.58,
+      "NIGHT_FACTOR": 1.31,
+      "prediction": "tidak dipakai di SUMO"
+    },
+    "S2/A": {
+      "fixed_green_s": 30
+    },
+    "S2/B": {
+      "adaptive": false,
+      "hour": 4,
+      "threshold_used": 0.76,
+      "period": "JAM NORMAL",
+      "spike_threshold_base": 0.76,
+      "min_green": 10,
+      "max_green": 60,
+      "amber": 3,
+      "max_red_cycles": 4,
+      "ALPHA": 0.7,
+      "BETA": 0.3,
+      "LEAK": 0.08,
+      "REFRACTORY": 3,
+      "MAX_VEHICLES": 20,
+      "EMERGENCY_RATIO(critical)": 0.85,
+      "RUSH_FACTOR": 0.58,
+      "NIGHT_FACTOR": 1.31,
+      "prediction": "tidak dipakai di SUMO"
+    },
+    "S2/C": {
+      "adaptive": true,
+      "hour": 4,
+      "threshold_used": 0.996,
+      "period": "JAM MALAM",
+      "spike_threshold_base": 0.76,
+      "min_green": 10,
+      "max_green": 60,
+      "amber": 3,
+      "max_red_cycles": 4,
+      "ALPHA": 0.7,
+      "BETA": 0.3,
+      "LEAK": 0.08,
+      "REFRACTORY": 3,
+      "MAX_VEHICLES": 20,
+      "EMERGENCY_RATIO(critical)": 0.85,
+      "RUSH_FACTOR": 0.58,
+      "NIGHT_FACTOR": 1.31,
+      "prediction": "tidak dipakai di SUMO"
+    },
+    "S3/A": {
+      "fixed_green_s": 30
+    },
+    "S3/B": {
+      "adaptive": false,
+      "hour": 20,
+      "threshold_used": 0.76,
+      "period": "JAM NORMAL",
+      "spike_threshold_base": 0.76,
+      "min_green": 10,
+      "max_green": 60,
+      "amber": 3,
+      "max_red_cycles": 4,
+      "ALPHA": 0.7,
+      "BETA": 0.3,
+      "LEAK": 0.08,
+      "REFRACTORY": 3,
+      "MAX_VEHICLES": 20,
+      "EMERGENCY_RATIO(critical)": 0.85,
+      "RUSH_FACTOR": 0.58,
+      "NIGHT_FACTOR": 1.31,
+      "prediction": "tidak dipakai di SUMO"
+    },
+    "S3/C": {
+      "adaptive": true,
+      "hour": 20,
+      "threshold_used": 0.441,
+      "period": "JAM SIBUK",
+      "spike_threshold_base": 0.76,
+      "min_green": 10,
+      "max_green": 60,
+      "amber": 3,
+      "max_red_cycles": 4,
+      "ALPHA": 0.7,
+      "BETA": 0.3,
+      "LEAK": 0.08,
+      "REFRACTORY": 3,
+      "MAX_VEHICLES": 20,
+      "EMERGENCY_RATIO(critical)": 0.85,
+      "RUSH_FACTOR": 0.58,
+      "NIGHT_FACTOR": 1.31,
+      "prediction": "tidak dipakai di SUMO"
+    },
+    "S4/A": {
+      "fixed_green_s": 30
+    },
+    "S4/B": {
+      "adaptive": false,
+      "hour": 10,
+      "threshold_used": 0.76,
+      "period": "JAM NORMAL",
+      "spike_threshold_base": 0.76,
+      "min_green": 10,
+      "max_green": 60,
+      "amber": 3,
+      "max_red_cycles": 4,
+      "ALPHA": 0.7,
+      "BETA": 0.3,
+      "LEAK": 0.08,
+      "REFRACTORY": 3,
+      "MAX_VEHICLES": 20,
+      "EMERGENCY_RATIO(critical)": 0.85,
+      "RUSH_FACTOR": 0.58,
+      "NIGHT_FACTOR": 1.31,
+      "prediction": "tidak dipakai di SUMO"
+    },
+    "S4/C": {
+      "adaptive": true,
+      "hour": 10,
+      "threshold_used": 0.76,
+      "period": "JAM NORMAL",
+      "spike_threshold_base": 0.76,
+      "min_green": 10,
+      "max_green": 60,
+      "amber": 3,
+      "max_red_cycles": 4,
+      "ALPHA": 0.7,
+      "BETA": 0.3,
+      "LEAK": 0.08,
+      "REFRACTORY": 3,
+      "MAX_VEHICLES": 20,
+      "EMERGENCY_RATIO(critical)": 0.85,
+      "RUSH_FACTOR": 0.58,
+      "NIGHT_FACTOR": 1.31,
+      "prediction": "tidak dipakai di SUMO"
+    }
+  }
+}

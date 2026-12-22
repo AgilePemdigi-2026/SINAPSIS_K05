@@ -1,0 +1,10 @@
+eclipse-sumo
+traci
+sumolib
+numpy
+pandas
+scipy
+matplotlib
+python-dotenv
+tabulate
+pytest

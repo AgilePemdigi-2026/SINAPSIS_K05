@@ -1,0 +1,17 @@
+metrik,skenario,A,B,delta_B_vs_A_%,C,delta_C_vs_A_%
+Average Waiting Time,S1 Normal (Off-Peak),"47,64 ± 3,11","63,41 ± 3,37",33.09,"63,41 ± 3,37",33.09
+Average Waiting Time,S2 Malam (Night),"40,10 ± 3,33","35,18 ± 4,34",-12.28,"35,18 ± 4,34",-12.28
+Average Waiting Time,S3 Jam Sibuk (Rush Hour),"92,30 ± 26,76","75,47 ± 3,29",-18.23,"75,08 ± 4,05",-18.66
+Average Waiting Time,S4 Gangguan Sensor (Fail-Safe),"47,64 ± 3,11","62,47 ± 4,16",31.13,"62,47 ± 4,16",31.13
+Average Queue Length,S1 Normal (Off-Peak),"2,53 ± 0,22","3,37 ± 0,28",32.87,"3,37 ± 0,28",32.87
+Average Queue Length,S2 Malam (Night),"0,44 ± 0,05","0,39 ± 0,07",-12.16,"0,39 ± 0,07",-12.16
+Average Queue Length,S3 Jam Sibuk (Rush Hour),"6,68 ± 1,98","5,60 ± 0,37",-16.14,"5,58 ± 0,41",-16.57
+Average Queue Length,S4 Gangguan Sensor (Fail-Safe),"2,53 ± 0,22","3,31 ± 0,29",30.64,"3,31 ± 0,29",30.64
+Average Travel Time,S1 Normal (Off-Peak),"137,74 ± 3,59","153,70 ± 3,67",11.59,"153,70 ± 3,67",11.59
+Average Travel Time,S2 Malam (Night),"126,48 ± 3,44","120,70 ± 4,63",-4.57,"120,70 ± 4,63",-4.57
+Average Travel Time,S3 Jam Sibuk (Rush Hour),"190,25 ± 31,75","167,70 ± 3,42",-11.85,"167,30 ± 4,27",-12.06
+Average Travel Time,S4 Gangguan Sensor (Fail-Safe),"137,74 ± 3,59","154,32 ± 5,02",12.03,"154,32 ± 5,02",12.03
+Throughput,S1 Normal (Off-Peak),"767,05 ± 31,07","764,10 ± 30,13",-0.38,"764,10 ± 30,13",-0.38
+Throughput,S2 Malam (Night),"159,65 ± 11,84","158,50 ± 11,92",-0.72,"158,50 ± 11,92",-0.72
+Throughput,S3 Jam Sibuk (Rush Hour),"1058,35 ± 28,71","1068,15 ± 38,00",0.93,"1066,65 ± 36,77",0.78
+Throughput,S4 Gangguan Sensor (Fail-Safe),"767,05 ± 31,07","764,05 ± 31,52",-0.39,"764,05 ± 31,52",-0.39
